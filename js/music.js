@@ -56,6 +56,10 @@ window.Love.later(() => {
 
   /* ------------------------------------------------------------------ */
   /*  our songs, each with its own cover photo                           */
+  /*  · the song for the envelope (chosen on the admin page) plays in    */
+  /*    full, and goes on while she scrolls                              */
+  /*  · here among the covers, each song plays only the piece you chose, */
+  /*    30 seconds at most                                               */
   /* ------------------------------------------------------------------ */
   const Player = (() => {
     const audio = $('#audio');
@@ -63,6 +67,8 @@ window.Love.later(() => {
     const n = TRACKS.length;
     const status = TRACKS.map(() => 'unknown');
     const durs = TRACKS.map(() => 0);
+    const CUT = 30;
+    const cuts = TRACKS.map(t => ({ at: Math.max(0, +t.clipStart || 0), len: clamp(+t.clipLen || CUT, 5, CUT) }));
     const isBox = t => /^(musicbox|built-?in)$/i.test(String(t.src).trim());
     // the cover added for that song (its small size when there is one); no cover = a pink one
     const covers = TRACKS.map(t => String(t.coverThumb || '').trim() || thumbOf(String(t.cover || '').trim()));
@@ -76,8 +82,28 @@ window.Love.later(() => {
       try { const a = document.createElement('audio'); a.volume = .5; return Math.abs(a.volume - .5) < .01; } catch (_) { return false; }
     })();
     let idx = 0, want = false, started = false, seeking = false, token = 0, shownToken = -1, playingNow = false;
+    let whole = true, priming = false;              // whole = the envelope song, all of it
+    let beginAt = 0, keptAt = 0, doneToken = -1, seeks = 0, noJump = false;
 
     const silentNow = () => !!window.MusicBox && window.MusicBox.isSilent(audio.src);
+
+    // the song for the envelope: the one you chose, or else the first one that has a file
+    function opening() {
+      let i = TRACKS.findIndex((t, k) => t.opening === true && status[k] !== 'missing');
+      if (i < 0) i = status.findIndex(s => s !== 'missing');
+      return Math.max(0, i);
+    }
+    // from where to where a song of this length plays right now
+    function span(d = audio.duration) {
+      const known = d > 0 && isFinite(d);
+      if (whole) return [0, known ? d : 0];
+      const c = cuts[idx];
+      if (!known) return [c.at, c.at + c.len];
+      // the piece always fits inside the song (and if the file can't be jumped into, it starts at 0)
+      const from = noJump ? 0 : Math.min(c.at, Math.max(0, d - c.len));
+      return [from, Math.min(d, from + c.len)];
+    }
+    const lengthNow = d => { const [a, b] = span(d); return b - a; };
 
     /* ---------- the coverflow ---------- */
     let items = [], cur = 0, target = 0, shift = 0, raf = 0, last = 0, w = 240, dotK = -1, bounceT = 0;
@@ -158,15 +184,18 @@ window.Love.later(() => {
       k = clamp(k, 0, n - 1);
       clearTimeout(bounceT);
       if (status[k] === 'missing') {
-        toast(`Add "${TRACKS[k].src}" to the songs folder first ♫`);
+        toast("This song isn't here yet ♫");
         goTo(k);
         bounceT = setTimeout(() => goTo(idx), 700);
         return;
       }
       goTo(k);
+      if (k === idx && started && !silentNow()) {          // the same song: it just goes on
+        if (audio.paused) { want = true; go(); }
+        return;
+      }
       started = true;
-      if (k === idx && !audio.paused) return;
-      load(k, true);
+      load(k, true, playable() < 2);
     }
 
     function bindFlow() {
@@ -251,7 +280,7 @@ window.Love.later(() => {
       ui.seek.value = 0;
       ui.seek.style.setProperty('--p', '0%');
       ui.cur.textContent = '0:00';
-      ui.dur.textContent = durs[idx] ? fmtTime(durs[idx]) : '0:00';
+      ui.dur.textContent = durs[idx] ? fmtTime(lengthNow(durs[idx])) : '0:00';
       items.forEach((it, i) => {
         it.classList.toggle('is-current', i === idx);
         it.classList.toggle('is-playing', playingNow && i === idx);
@@ -300,35 +329,65 @@ window.Love.later(() => {
       }
     }
 
-    function load(i, play) {
+    const playable = () => status.filter(s => s !== 'missing').length;
+    function moveTo(t) { try { audio.currentTime = t; } catch (_) { /* not loaded yet: see loadedmetadata */ } }
+    function setSrc(url) {
+      // the same song again (its piece, or all of it): no need to load it twice
+      if (audio.getAttribute('src') === url && !audio.error) { if (audio.readyState > 0) moveTo(whole ? beginAt : span()[0]); }
+      else audio.src = url;
+    }
+
+    // full = all of the song (from "at"), otherwise only its piece
+    function load(i, play, full = false, at = 0) {
       if (!n) return;
+      if (whole && started && !silentNow()) keptAt = audio.currentTime || 0;       // the envelope song waits right there
       idx = ((i % n) + n) % n;
       const t = TRACKS[idx];
       const my = ++token;
       want = play;
+      whole = full;
+      beginAt = full ? at : 0;
+      seeks = 0;
+      noJump = false;
+      audio.loop = full;
+      soften(full ? (at > 1 ? 1600 : 0) : 700);
       goTo(idx);
       showInfo();
       if (isBox(t)) {
         const ready = window.MusicBox && window.MusicBox.readyUrl();
         if (ready) {
-          audio.src = ready;
+          setSrc(ready);
           if (play) go();
         } else if (window.MusicBox) {
           if (play) { audio.src = window.MusicBox.silentUrl(); go(); }   // wakes up audio on phones while the music box warms up
           window.MusicBox.getUrl().then(url => {
             if (my !== token) return;
-            audio.src = url;
+            setSrc(url);
             if (want) go();
-          }).catch(() => { status[idx] = 'missing'; render(); skip(); });
-        } else {
-          status[idx] = 'missing';
-          render();
-          skip();
-        }
+          }).catch(() => { if (my === token) gone(); });
+        } else gone();
       } else {
-        audio.src = t.src;
+        setSrc(t.src);
         if (play) go();
       }
+    }
+
+    // this song has no file: try another one
+    function gone() {
+      status[idx] = 'missing';
+      render();
+      const full = whole;
+      if (full) {
+        const o = opening();
+        if (status[o] !== 'missing') { load(o, want, true); return; }
+      }
+      for (let k = 1; k < n; k++) {
+        const j = (idx + k) % n;
+        if (status[j] !== 'missing') { load(j, want, full); return; }
+      }
+      want = false;
+      setPlaying(false);
+      if (!priming) toast('No songs here yet ♫');
     }
 
     function step(dir, auto) {
@@ -336,36 +395,52 @@ window.Love.later(() => {
       const playing = auto || want || !audio.paused;
       for (let k = 1; k <= n; k++) {
         const j = (((idx + dir * k) % n) + n) % n;
-        if (status[j] !== 'missing') { load(j, playing); return; }
+        if (status[j] !== 'missing') { load(j, playing, playable() < 2); return; }
       }
     }
 
-    function skip() {
-      for (let k = 1; k < n; k++) {
-        const j = (idx + k) % n;
-        if (status[j] !== 'missing') { load(j, want); return; }
-      }
-      want = false;
-      setPlaying(false);
-      toast('Add your songs to the "songs" folder ♫');
+    // a piece has ended: the next song's piece while she's here with the covers, and anywhere
+    // else the envelope song comes back, from where it stopped
+    function pieceDone() {
+      if (doneToken === token) return;
+      doneToken = token;
+      if (flowVisible && playable() > 1) step(1, true);
+      else load(opening(), true, true, keptAt);
     }
 
     function progress() {
-      if (seeking || silentNow()) return;
-      const d = audio.duration;
-      const ok = d && isFinite(d);
-      const p = ok ? audio.currentTime / d : 0;
+      if (seeking || priming || silentNow()) return;
+      const [from, to] = span();
+      const len = to - from, at = Math.max(0, audio.currentTime - from);
+      const p = len > 0 ? Math.min(1, at / len) : 0;
       ui.seek.value = Math.round(p * 1000);
       ui.seek.style.setProperty('--p', (p * 100).toFixed(2) + '%');
-      ui.cur.textContent = fmtTime(audio.currentTime);
-      if (ok) ui.dur.textContent = fmtTime(d);
+      ui.cur.textContent = fmtTime(len > 0 ? Math.min(at, len) : at);
+      if (len > 0) ui.dur.textContent = fmtTime(len);
     }
 
+    // her "Yes" is the tap that lets phones play music: the envelope song gets ready then,
+    // without a sound, and waits at its beginning until the padlock opens
+    function prime() {
+      if (started || priming || !n) return;
+      priming = true;
+      load(opening(), false, true);
+      audio.muted = true;
+      if (!audio.getAttribute('src') && window.MusicBox) audio.src = window.MusicBox.silentUrl();
+      const p = audio.play();
+      if (p && p.then) p.then(() => { if (priming) { audio.pause(); if (!silentNow()) moveTo(0); } }, () => { /* start() tries again */ });
+    }
     function start() {
       if (started || !n) return;
       started = true;
-      const first = status.findIndex(s => s !== 'missing');
-      load(first < 0 ? 0 : first, true);
+      const ready = priming && status[idx] !== 'missing';
+      priming = false;
+      audio.muted = false;
+      if (!ready) { load(opening(), true, true); return; }
+      want = true;
+      if (silentNow()) return;             // the music box is still warming up, and then starts by itself
+      moveTo(0);
+      go();
     }
 
     function toggle() {
@@ -374,7 +449,7 @@ window.Love.later(() => {
       if (audio.paused) {
         want = true;
         pausedByDuck = false;
-        if (!audio.getAttribute('src') || silentNow()) load(idx, true);
+        if (!audio.getAttribute('src') || silentNow()) load(idx, true, whole, beginAt);
         else go();
       } else {
         want = false;
@@ -382,15 +457,49 @@ window.Love.later(() => {
       }
     }
 
-    /* ---------- softer music while your voice note plays ---------- */
-    let ducked = false, pausedByDuck = false, vol = 1, volRaf = 0;
+    /* ---------- how loud: softer while your voice note plays, and every piece fades in and out ---------- */
+    let ducked = false, pausedByDuck = false, vol = 1, volRaf = 0, piece = 1, rise = 0, roseAt = 0, watch = 0;
+    function loud() {
+      if (!VOLUME_OK) return;
+      try { audio.volume = clamp(vol * piece, 0, 1); } catch (_) { /* fine */ }
+    }
+    function soften(ms) {
+      rise = ms;
+      roseAt = 0;
+      piece = ms ? 0 : 1;
+      loud();
+    }
+    function listen() {
+      if (audio.paused || priming || seeking || silentNow()) return;
+      const now = performance.now();
+      if (!roseAt) roseAt = now;
+      let k = rise ? clamp((now - roseAt) / rise, 0, 1) : 1;
+      if (!whole) {
+        const [from, to] = span();
+        const at = audio.currentTime;
+        // (some phones forget to jump to the start of the piece the first time)
+        if (at < from - .6) {
+          if (++seeks > 4) noJump = true;
+          else moveTo(from);
+          return;
+        }
+        k = Math.min(k, clamp((to - at) / 1.7, 0, 1));
+        if (to - at <= .06) { pieceDone(); return; }
+      }
+      if (k !== piece) { piece = k; loud(); }
+      if (whole && k === 1) { clearInterval(watch); watch = 0; }             // nothing left to watch
+    }
+    function keepListening(on) {
+      clearInterval(watch);
+      watch = on ? setInterval(listen, 80) : 0;
+    }
     function fadeTo(v) {
       cancelAnimationFrame(volRaf);
       const from = vol, t0 = performance.now();
       const stepV = t => {
         const k = Math.min(1, (t - t0) / 450);
         vol = from + (v - from) * k;
-        try { audio.volume = clamp(vol, 0, 1); } catch (_) { /* fine */ }
+        loud();
         if (k < 1) volRaf = requestAnimationFrame(stepV);
       };
       volRaf = requestAnimationFrame(stepV);
@@ -409,6 +518,7 @@ window.Love.later(() => {
 
     /* ---------- audio events ---------- */
     audio.addEventListener('play', () => {
+      if (priming) return;
       setPlaying(true);
       if (!silentNow() && shownToken !== token) {
         shownToken = token;
@@ -416,21 +526,32 @@ window.Love.later(() => {
         Mini.label(`${t.title || 'Our song'}${t.artist ? ' · ' + t.artist : ''}`);
       }
     });
-    audio.addEventListener('pause', () => { if (!silentNow()) setPlaying(false); });
-    audio.addEventListener('ended', () => { if (!silentNow()) step(1, true); });
-    audio.addEventListener('timeupdate', progress);
+    audio.addEventListener('playing', () => { if (!priming) keepListening(true); });
+    audio.addEventListener('pause', () => {
+      keepListening(false);
+      if (!priming && !silentNow()) setPlaying(false);
+    });
+    audio.addEventListener('ended', () => {
+      if (priming || silentNow() || !audio.ended) return;
+      if (whole) { moveTo(0); go(); }
+      else pieceDone();
+    });
+    audio.addEventListener('timeupdate', () => {
+      progress();
+      if (watch) listen();                       // (timers slow down when she looks at another tab)
+    });
     audio.addEventListener('loadedmetadata', () => {
       if (silentNow()) return;
       status[idx] = 'ok';
       durs[idx] = audio.duration;
+      const from = whole ? beginAt : span()[0];
+      if (from > .05) moveTo(from);
       render();
       progress();
     });
     audio.addEventListener('error', () => {
       if (silentNow() || !audio.getAttribute('src')) return;
-      status[idx] = 'missing';
-      render();
-      skip();
+      gone();
     });
 
     /* ---------- controls ---------- */
@@ -438,17 +559,19 @@ window.Love.later(() => {
     $('#btnNext').addEventListener('click', () => { started = true; step(1); });
     $('#btnPrev').addEventListener('click', () => {
       started = true;
-      if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+      const from = span()[0];
+      if (audio.currentTime - from > 3) { moveTo(from); return; }
       step(-1);
     });
     ui.seek.addEventListener('input', () => {
       seeking = true;
       const p = ui.seek.value / 1000;
       ui.seek.style.setProperty('--p', (p * 100).toFixed(2) + '%');
-      if (audio.duration && isFinite(audio.duration)) ui.cur.textContent = fmtTime(p * audio.duration);
+      ui.cur.textContent = fmtTime(p * lengthNow());
     });
     ui.seek.addEventListener('change', () => {
-      if (audio.duration && isFinite(audio.duration)) audio.currentTime = ui.seek.value / 1000 * audio.duration;
+      const [from, to] = span();
+      if (audio.duration && isFinite(audio.duration)) moveTo(Math.min(from + ui.seek.value / 1000 * (to - from), to - .4));
       seeking = false;
     });
 
@@ -486,6 +609,14 @@ window.Love.later(() => {
       }, 650);
     }
 
+    // before anything plays, the envelope song sits in the middle
+    function center() {
+      idx = opening();
+      target = cur = idx;
+      kick();
+      showInfo();
+    }
+
     // find out which song files really exist
     function preflight() {
       TRACKS.forEach((t, i) => {
@@ -496,11 +627,16 @@ window.Love.later(() => {
           status[i] = 'ok';
           durs[i] = a.duration;
           render();
-          if (i === idx && !playingNow) ui.dur.textContent = fmtTime(a.duration);
+          if (i === idx && !playingNow) ui.dur.textContent = fmtTime(lengthNow(a.duration));
           a.removeAttribute('src');
           a.load();
         }, { once: true });
-        a.addEventListener('error', () => { if (status[i] !== 'ok') { status[i] = 'missing'; render(); } }, { once: true });
+        a.addEventListener('error', () => {
+          if (status[i] === 'ok') return;
+          status[i] = 'missing';
+          render();
+          if (i === idx && !started && !priming) center();
+        }, { once: true });
         a.src = t.src;
       });
       render();
@@ -508,6 +644,8 @@ window.Love.later(() => {
 
     function init() {
       if (!n) { $('#music').hidden = true; return; }
+      idx = opening();
+      cur = target = idx;
       buildFlow();
       bindFlow();
       buildViz();
@@ -521,7 +659,7 @@ window.Love.later(() => {
       }
     }
 
-    return { init, start, toggle, duck, refresh: () => { measure(); kick(); }, get count() { return n; } };
+    return { init, prime, start, toggle, duck, refresh: () => { measure(); kick(); }, get count() { return n; } };
   })();
 
   /* ------------------------------------------------------------------ */

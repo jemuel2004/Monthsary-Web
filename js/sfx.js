@@ -8,9 +8,9 @@ window.SFX = (() => {
 
   // read fresh each time: your admin page can change these after the page opens
   const cfg = () => (window.LOVE_CONFIG || {}).sounds || {};
-  const NAMES = ['tap', 'wrong', 'unlock', 'heartbeat', 'boing', 'envelope', 'unfold', 'sparkle',
+  const NAMES = ['tap', 'wrong', 'unlock', 'heartbeat', 'boing', 'key', 'padlock', 'envelope', 'unfold', 'sparkle',
     'whoosh', 'photo', 'flip', 'kiss', 'blow', 'wish', 'fireworks'];
-  const GAP = { tap: 30, whoosh: 1400, fireworks: 260, heartbeat: 400, flip: 150, photo: 200, boing: 120 };
+  const GAP = { tap: 30, whoosh: 1400, fireworks: 260, heartbeat: 400, flip: 150, photo: 200, boing: 120, key: 200 };
   const AC = window.AudioContext || window.webkitAudioContext;
   const isHttp = /^https?:$/.test(location.protocol);
 
@@ -228,6 +228,28 @@ window.SFX = (() => {
       vib.start(t);
       o.stop(t + 0.4);
       vib.stop(t + 0.4);
+    },
+    // a little metal key landing (or the padlock rattling on its chain)
+    key(t, o) {
+      const ting = (at, f, p, d) => {
+        [[1, 1], [2.32, 0.55], [3.87, 0.3]].forEach(([m, k]) => tone('sine', f * m, at, d / m, p * k, { a: 0.002, pan: r(-0.2, 0.2) }));
+        hiss(at, 0.012, p * 0.9, { type: 'highpass', f: 5200 });
+      };
+      if (o.rattle) {
+        [0, 0.09, 0.2, 0.31].forEach((d, i) => ting(t + d, r(1500, 1900), 0.045 - i * 0.008, 0.12));
+        return;
+      }
+      [[0, 0.085], [0.24, 0.05], [0.4, 0.03], [0.47, 0.018]].forEach(([d, p], i) => ting(t + d, 2350 + i * 160 + r(-60, 60), p, 0.5));
+    },
+    // click… and the padlock springs open
+    padlock(t) {
+      hiss(t, 0.018, 0.2, { type: 'highpass', f: 2600 });
+      tone('triangle', 190, t, 0.05, 0.16, { to: 120, lp: 900 });
+      hiss(t + 0.085, 0.022, 0.24, { f: 3400, q: 1.4 });
+      tone('triangle', 260, t + 0.085, 0.07, 0.15, { to: 150, lp: 1200 });
+      tone('sine', 1250, t + 0.1, 0.16, 0.025, { to: 1700, toT: 0.05 });
+      bell(1568, t + 0.2, 0.05, 1.3, -0.15);
+      bell(2093, t + 0.31, 0.05, 1.6, 0.15);
     },
     envelope(t) {
       hiss(t, 0.025, 0.2, { f: 2600, q: 2 });

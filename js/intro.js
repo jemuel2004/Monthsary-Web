@@ -370,7 +370,10 @@
   // the heavy part of the opening, building every chapter, happens while the envelope just
   // sits there waiting for her "Yes" (and at the latest when she taps it)
   function buildSoon() {
-    const go = () => { try { L.Content.build(); } catch (err) { console.error(err); } };
+    const go = () => {
+      try { L.Content.build(); } catch (err) { console.error(err); }
+      Envelope.wake();
+    };
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
     else setTimeout(go, 60);
   }
@@ -384,6 +387,7 @@
     if (REDUCED) {
       lock.classList.add('is-leaving');
       env.classList.add('is-active');
+      Envelope.arrive();
       setTimeout(() => {
         lock.classList.remove('is-active', 'is-leaving');
         LockFX.stop();
@@ -399,6 +403,7 @@
     LockFX.warp();
     sfx('whoosh');
     env.classList.add('is-active', 'is-iris');
+    Envelope.arrive();
     setTimeout(() => {
       env.classList.remove('is-iris');
       lock.classList.remove('is-active');
@@ -541,99 +546,449 @@
   })();
 
   /* ------------------------------------------------------------------ */
-  /*  2 · THE ENVELOPE — and a very shy "No" button                      */
+  /*  2 · THE ENVELOPE — a padlock, her key, and a "No" that never rests */
   /* ------------------------------------------------------------------ */
   const Envelope = (() => {
     const scene = $('#sceneEnvelope');
+    const stage = $('.env-stage', scene);
     const env = $('#envelope');
-    const wrap = $('#envelopeWrap');
+    const lock = $('#envLock');
+    const hang = $('.pl-hang', lock);
+    const hole = $('.pl-hole', lock);
     const yes = $('#btnYes');
     const no = $('#btnNo');
+    const row = $('#envActions');
+    const question = $('#envQuestion');
+    const hint = $('#envHint');
     const tease = $('#envTease');
-    const E = CFG.envelope || {};
-    const noTexts = (E.noTexts && E.noTexts.length > 1) ? E.noTexts : ['No 🙈', 'Are you sure? 🥺', 'Okay fine… YES 💖'];
-    const teases = (E.teases && E.teases.length) ? E.teases : ["The 'No' button is shy today 🙈"];
+    const key = $('#envKey');
+    const ghost = $('#keyGhost');
     const tl = tilt($('#envTilt'), scene, 10);
-    let count = 0, opened = false, lastMove = 0;
+    const NO_TEXTS = ['No 🙈', 'Are you sure? 🥺', 'Think again! 💭'];
+    const TEASES = ["The 'No' button is shy today 🙈"];
+    let step = 'ask';                 // 'ask' → 'key' (she said yes) → 'open'
+    let arrived = 0;
 
-    no.textContent = noTexts[0];
-    const surrendered = () => count >= noTexts.length - 1;
+    // read when they are needed: your own words arrive after her code is right
+    const words = (k, fallback) => txt('envelope.' + k, fallback);
+    const lines = (k, fallback) => {
+      const list = (CFG.envelope || {})[k];
+      const good = (Array.isArray(list) ? list : []).filter(s => typeof s === 'string' && s.trim() &&
+        !/^\s*okay fine\W*yes\b/i.test(s));       // the old last line: "No" never gives up now
+      return good.length ? good : fallback;
+    };
+    const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+    const say = msg => { tease.textContent = msg; replay(tease, 'is-shown'); };
+    const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
-    // things the runaway "No" should not sit on top of (weight = how much we mind)
-    const avoid = [
-      [$('.env-stage > .eyebrow'), 1], [$('.env-title'), 1], [env, .6], [$('#envQuestion'), 1], [tease, 1]
-    ].filter(a => a[0]);
+    /* ---------- "No" flutters around all the time, and it can never be caught ---------- */
+    const No = (() => {
+      const GAP = 10;                             // stays this far inside the screen
+      const sway = rand(0, 6);
+      let x = 0, y = 0, w = 0, h = 0;             // where it is
+      let vx = 0, vy = 0, rx = 0, ry = 0;         // its stroll, and the rush of a dash (px per second)
+      let goal = null, until = 0, look = 0, last = 0, raf = 0;
+      let tries = 0, lastTry = -1e4, loose = false, gone = false, mouse = null;
+      let keep = { x: 0, y: 0, hw: 0, hh: 0 };    // the space around "Yes"
+      let tight = false;                          // no room to go around "Yes"
+      const pace = () => (REDUCED ? 34 : (small() ? 105 : 150) * (1 + Math.min(tries, 8) * .06));
 
-    function overlapArea(x, y, w, h, r, pad) {
-      if (!r.width || !r.height) return 0;
-      const ox = Math.min(x + w, r.right + pad) - Math.max(x, r.left - pad);
-      const oy = Math.min(y + h, r.bottom + pad) - Math.max(y, r.top - pad);
-      return ox > 0 && oy > 0 ? ox * oy : 0;
-    }
+      // things it should not stop on top of (weight = how much we mind)
+      const avoid = [
+        [$('.env-stage > .eyebrow'), 1], [$('.env-title'), 1], [env, .6], [question, 1], [tease, 1]
+      ].filter(a => a[0]);
+      function overlap(l, t, r, pad) {
+        if (!r.width || !r.height) return 0;
+        const ox = Math.min(l + w, r.right + pad) - Math.max(l, r.left - pad);
+        const oy = Math.min(t + h, r.bottom + pad) - Math.max(t, r.top - pad);
+        return ox > 0 && oy > 0 ? ox * oy : 0;
+      }
 
-    function moveNo() {
-      const r = no.getBoundingClientRect();
-      if (!no.classList.contains('is-runaway')) {
-        no.style.left = r.left + 'px';
-        no.style.top = r.top + 'px';
-        document.body.appendChild(no);
+      function measure() {
+        const before = w;
+        w = no.offsetWidth;
+        h = no.offsetHeight;
+        if (before) x += (before - w) / 2;        // its words changed: grow from the middle
+        const c = center(yes), s = parseFloat(yes.style.scale) || 1;
+        keep = { x: c.x, y: c.y, hw: yes.offsetWidth * s / 2 + 14, hh: yes.offsetHeight * s / 2 + 12 };
+        tight = Math.max(keep.x, innerWidth - keep.x) - keep.hw < w + GAP + 6;
+      }
+      const onYes = (cx, cy) => Math.abs(cx - keep.x) < keep.hw + w / 2 && Math.abs(cy - keep.y) < keep.hh + h / 2;
+      function blocked(gx, gy) {                  // would the straight way there cross "Yes"?
+        const cx = x + w / 2, cy = y + h / 2;
+        for (let i = 2; i <= 12; i++) if (onYes(cx + (gx - cx) * i / 12, cy + (gy - cy) * i / 12)) return true;
+        return false;
+      }
+
+      // the next spot to flutter to: near "Yes" at first, and anywhere once she has tried it
+      // (it goes around "Yes"; only where a phone is too narrow for that, it slips by behind it)
+      function choose(t, from) {
+        const hw = w / 2, hh = h / 2, cx = x + hw, cy = y + hh;
+        const x0 = GAP + hw, x1 = Math.max(x0, innerWidth - GAP - hw);
+        const y0 = GAP + hh, y1 = Math.max(y0, innerHeight - GAP - hh);
+        const rects = avoid.map(([el, wt]) => [el.getBoundingClientRect(), wt]);
+        let top = -Infinity;
+        for (let i = 0; i < 40; i++) {
+          const gx = tries ? rand(x0, x1) : clamp(keep.x + rand(-1, 1) * Math.min(innerWidth * .46, 400), x0, x1);
+          const gy = tries ? rand(y0, y1) : clamp(keep.y + rand(-130, 130), y0, y1);
+          let score = rand(0, 90) + Math.min(Math.hypot(gx - cx, gy - cy), 320);
+          for (const [r, wt] of rects) score -= overlap(gx - hw, gy - hh, r, 8) / (w * h || 1) * 420 * wt;
+          if (onYes(gx, gy)) score -= 2000;
+          else if (blocked(gx, gy)) score -= tight ? 40 : 600;
+          if (from) score += Math.min(Math.hypot(gx - from.x, gy - from.y), 420) * 1.2;
+          if (mouse && Math.hypot(gx - mouse.x, gy - mouse.y) < 130 + hw) score -= 300;
+          if (score > top) { top = score; goal = { x: gx, y: gy }; }
+        }
+        until = t + 1200 + Math.hypot(goal.x - cx, goal.y - cy) / pace() * 1400;
+      }
+
+      function draw(t) {
+        const o = row.getBoundingClientRect();
+        no.style.translate = `${(x - o.left).toFixed(1)}px ${(y - o.top).toFixed(1)}px`;
+        if (!REDUCED) no.style.rotate = `${(clamp((vx + rx) * .02, -11, 11) + Math.sin(t * .005) * 2.5).toFixed(2)}deg`;
+      }
+
+      function frame(t) {
+        raf = requestAnimationFrame(frame);
+        const dt = clamp((t - (last || t)) / 1000, 0, .05);
+        last = t;
+        if (t > look) { look = t + 450; measure(); }
+        const cx = x + w / 2, cy = y + h / 2;
+        if (!goal || t > until || Math.hypot(goal.x - cx, goal.y - cy) < 30) choose(t);
+        // soft curves, like a butterfly
+        const a = Math.atan2(goal.y - cy, goal.x - cx) + Math.sin(t * .0023 + sway) * (REDUCED ? .3 : .75);
+        let wx = Math.cos(a) * pace(), wy = Math.sin(a) * pace();
+        if (mouse) {                              // it also keeps away from a mouse that just rests
+          const mx = cx - mouse.x, my = cy - mouse.y;
+          const far = Math.hypot(mx, my) || 1, room = 120 + w / 2;
+          if (far < room) {
+            const f = (1 - far / room) * 420;
+            wx += mx / far * f;
+            wy += my / far * f;
+          }
+        }
+        if (tight && onYes(cx, cy)) { wx *= 2.4; wy *= 2.4; }      // quickly by, behind "Yes"
+        const ease = 1 - Math.exp(-dt * 3.2), fade = Math.exp(-dt * 4.2);
+        vx += (wx - vx) * ease;
+        vy += (wy - vy) * ease;
+        rx *= fade;
+        ry *= fade;
+        x += (vx + rx) * dt;
+        y += (vy + ry) * dt;
+        // around "Yes"…
+        const ox = keep.hw + w / 2 - Math.abs(x + w / 2 - keep.x);
+        const oy = keep.hh + h / 2 - Math.abs(y + h / 2 - keep.y);
+        if (!tight && ox > 0 && oy > 0) {
+          const most = 700 * dt;
+          if (ox < oy) {
+            const s = x + w / 2 < keep.x ? -1 : 1;
+            x += s * Math.min(ox, most);
+            vx = Math.abs(vx) * s;
+            rx = Math.abs(rx) * s * .6;
+          } else {
+            const s = y + h / 2 < keep.y ? -1 : 1;
+            y += s * Math.min(oy, most);
+            vy = Math.abs(vy) * s;
+            ry = Math.abs(ry) * s * .6;
+          }
+        }
+        // …and never off the screen
+        const right = Math.max(GAP, innerWidth - w - GAP), low = Math.max(GAP, innerHeight - h - GAP);
+        if (x < GAP) { x = GAP; vx = Math.abs(vx); rx = Math.abs(rx) * .6; }
+        else if (x > right) { x = right; vx = -Math.abs(vx); rx = -Math.abs(rx) * .6; }
+        if (y < GAP) { y = GAP; vy = Math.abs(vy); ry = Math.abs(ry) * .6; }
+        else if (y > low) { y = low; vy = -Math.abs(vy); ry = -Math.abs(ry) * .6; }
+        draw(t);
+      }
+
+      // it leaves its place next to "Yes", and "Yes" glides to the middle
+      function free() {
+        if (loose || gone) return;
+        loose = true;
+        const r = no.getBoundingClientRect();
+        const was = yes.getBoundingClientRect().left;
+        x = r.left;
+        y = r.top;
         no.classList.add('is-runaway');
-        void no.offsetWidth;
+        const shift = was - yes.getBoundingClientRect().left;
+        if (!REDUCED && yes.animate && Math.abs(shift) > 1) {
+          yes.animate([{ translate: `${shift.toFixed(1)}px 0` }, { translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(.65, 0, .35, 1)' });
+        }
+        measure();
+        draw(0);
+        raf = requestAnimationFrame(frame);
       }
-      const w = no.offsetWidth, h = no.offsetHeight;
-      // where "Yes" will be once it has finished growing (it scales around its centre)
-      const yr = yes.getBoundingClientRect();
-      const ys = parseFloat(yes.style.scale) || 1;
-      const ycx = yr.left + yr.width / 2, ycy = yr.top + yr.height / 2;
-      const yhw = yes.offsetWidth * ys / 2 + 14, yhh = yes.offsetHeight * ys / 2 + 14;
-      const rects = avoid.map(([el, wt]) => [el.getBoundingClientRect(), wt]);
-      const m = 14;
-      let best = null, bestScore = -Infinity;
-      for (let i = 0; i < 60; i++) {
-        const x = rand(m, Math.max(m, innerWidth - w - m));
-        const y = rand(m + 30, Math.max(m + 30, innerHeight - h - m));
-        if (Math.abs(x + w / 2 - ycx) < w / 2 + yhw && Math.abs(y + h / 2 - ycy) < h / 2 + yhh) continue;
-        let covered = 0;
-        for (const [rr, wt] of rects) covered += overlapArea(x, y, w, h, rr, 10) * wt;
-        const dOld = Math.hypot(x + w / 2 - (r.left + r.width / 2), y + h / 2 - (r.top + r.height / 2));
-        const score = Math.min(dOld, 360) + rand(0, 60) - covered / (w * h) * 500;
-        if (score > bestScore) { bestScore = score; best = [x, y]; }
-      }
-      if (best) {
-        no.style.left = best[0] + 'px';
-        no.style.top = best[1] + 'px';
-      }
-    }
 
-    function runAway() {
-      if (opened || surrendered()) return;
-      count++;
-      lastMove = performance.now();
-      sfx('boing');
-      no.textContent = noTexts[count];
-      yes.style.scale = String(1 + Math.min(count, 7) * .1);
-      tease.textContent = teases[(count - 1) % teases.length];
-      tease.classList.remove('is-shown');
-      void tease.offsetWidth;
-      tease.classList.add('is-shown');
-      if (surrendered()) {
-        no.classList.add('is-yes');   // it gives up and becomes a second "yes" ♡
-        return;
+      // almost! it dashes away from her finger, with something new to say
+      function dodge(px, py) {
+        const now = performance.now();
+        if (gone || now - lastTry < 420) return;
+        lastTry = now;
+        tries++;
+        free();
+        sfx('boing');
+        const texts = lines('noTexts', NO_TEXTS), teases = lines('teases', TEASES);
+        no.textContent = texts[tries % texts.length];
+        yes.style.scale = String(1 + Math.min(tries, 6) * .1);
+        say(teases[(tries - 1) % teases.length]);
+        measure();
+        choose(now, { x: px, y: py });
+        if (REDUCED) { x = goal.x - w / 2; y = goal.y - h / 2; draw(0); return; }
+        const cx = x + w / 2, cy = y + h / 2;
+        const away = Math.hypot(cx - px, cy - py) || 1, to = Math.hypot(goal.x - cx, goal.y - cy) || 1;
+        const ux = (cx - px) / away * .45 + (goal.x - cx) / to * .8;
+        const uy = (cy - py) / away * .45 + (goal.y - cy) / to * .8;
+        const push = (small() ? 1050 : 1500) / (Math.hypot(ux, uy) || 1);
+        rx = ux * push;
+        ry = uy * push;
+        if (no.animate) no.animate([{ scale: '.84 1.12' }, { scale: '1.1 .92' }, { scale: '1' }], { duration: 340, easing: 'ease-out' });
       }
-      moveNo();
-    }
 
-    async function open() {
-      if (opened) return;
-      opened = true;
+      // how far a finger (or the mouse) is from it
+      function gapTo(px, py) {
+        const r = no.getBoundingClientRect();
+        return Math.hypot(Math.max(r.left - px, 0, px - r.right), Math.max(r.top - py, 0, py - r.bottom));
+      }
+      function approach(e) {
+        if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY };
+        if (gone || step !== 'ask' || !scene.classList.contains('is-active')) return;
+        if (e.target.closest && e.target.closest('#btnYes, #envLock')) return;
+        if (gapTo(e.clientX, e.clientY) < (e.pointerType === 'mouse' ? 36 : 26)) dodge(e.clientX, e.clientY);
+      }
+      const mouseLeft = () => { mouse = null; };
+      document.addEventListener('pointerdown', approach, { passive: true });
+      document.addEventListener('pointermove', approach, { passive: true });
+      html.addEventListener('mouseleave', mouseLeft);
+      no.addEventListener('click', () => {        // from a keyboard (a finger was already dodged)
+        if (step !== 'ask' || performance.now() - lastTry < 600) return;
+        const c = center(no);
+        dodge(c.x + rand(-8, 8), c.y + rand(-8, 8));
+      });
+
+      return {
+        start: () => { if (step === 'ask') free(); },
+        leave() {
+          gone = true;
+          cancelAnimationFrame(raf);
+          document.removeEventListener('pointerdown', approach);
+          document.removeEventListener('pointermove', approach);
+          html.removeEventListener('mouseleave', mouseLeft);
+          no.classList.add('is-gone');
+          setTimeout(() => no.remove(), 700);
+        }
+      };
+    })();
+
+    /* ---------- her key: it falls to her, and she drags it to the padlock ---------- */
+    const Key = (() => {
+      const NEAR = 92, IN = 24, DROP = 62;        // px from the keyhole: it pulls · it goes in · close enough to let go
+      const drop = $('.key-drop', key);
+      let x = 0, y = 0, w = 0, h = 0, home = { x: 0, y: 0 };
+      let grab = null, raf = 0, wayT = 0, falling = null, ready = false, used = false, helps = 0;
+
+      const put = (px = x, py = y) => { key.style.translate = `${px.toFixed(1)}px ${py.toFixed(1)}px`; };
+      const TIP = .03;                            // the tip of the key, a little below its top edge
+
+      // it waits right under the words (on a short screen everything moves up a little for it)
+      function rest(first) {
+        if (used || grab || key.hidden) return;
+        w = key.offsetWidth;
+        h = key.offsetHeight;
+        stage.style.translate = '';
+        const y0 = hint.getBoundingClientRect().bottom + 14, bottom = innerHeight - h - 14;
+        const up = clamp(y0 - bottom, 0, Math.max(0, lock.getBoundingClientRect().top - 14));
+        if (up) {
+          stage.style.translate = `0 ${-up.toFixed(1)}px`;
+          if (first === true && !REDUCED && stage.animate) {
+            stage.animate([{ translate: '0 0' }, { translate: `0 ${-up.toFixed(1)}px` }], { duration: 800, easing: 'cubic-bezier(.65, 0, .35, 1)' });
+          }
+        }
+        home = { x: innerWidth / 2 - w / 2, y: Math.max(10, Math.min(y0 - up, bottom)) };
+        x = home.x;
+        y = home.y;
+        put();
+      }
+
+      function fall() {
+        key.hidden = false;
+        rest(true);
+        const landed = () => {
+          ready = true;
+          if (used) return;
+          sfx('key');
+          if (navigator.vibrate) navigator.vibrate(18);
+          burst(x + w / 2, y + h * .8, 8, { spread: 60, rise: 60, size: [9, 18] });
+          key.focus({ preventScroll: true });
+        };
+        if (REDUCED || !drop.animate) { landed(); return; }
+        const T = 1350;
+        falling = drop.animate([
+          { transform: `translate(${(innerWidth * .07).toFixed(0)}px, ${-(y + h + 40).toFixed(0)}px) rotate(-150deg)`, easing: 'cubic-bezier(.55, .06, .9, .55)' },
+          { transform: 'translate(0, 0) rotate(7deg)', offset: .5, easing: 'cubic-bezier(.15, .6, .45, 1)' },
+          { transform: 'translate(0, -52px) rotate(-12deg)', offset: .68, easing: 'cubic-bezier(.55, 0, .85, .45)' },
+          { transform: 'translate(0, 0) rotate(5deg)', offset: .83, easing: 'cubic-bezier(.15, .6, .45, 1)' },
+          { transform: 'translate(0, -11px) rotate(-3deg)', offset: .92, easing: 'cubic-bezier(.55, 0, .85, .45)' },
+          { transform: 'none' }
+        ], { duration: T });
+        setTimeout(landed, T * .5);
+        guide(T + 1700);
+      }
+
+      /* a see-through key shows the way while she hasn't picked it up yet */
+      function guide(ms) {
+        clearTimeout(wayT);
+        if (!REDUCED && ghost.animate) wayT = setTimeout(showWay, ms);
+      }
+      function showWay() {
+        if (used || grab || step !== 'key') return;
+        const o = center(hole);
+        const a = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+        const b = `${(o.x - w / 2).toFixed(1)}px ${(o.y - h * TIP).toFixed(1)}px`;
+        ghost.removeAttribute('hidden');
+        ghost.getAnimations().forEach(n => n.cancel());
+        ghost.animate([
+          { translate: a, opacity: 0 },
+          { translate: a, opacity: .5, offset: .16, easing: 'cubic-bezier(.45, 0, .3, 1)' },
+          { translate: b, opacity: .5, offset: .74 },
+          { translate: b, opacity: 0 }
+        ], { duration: 2000 });
+        guide(4300);
+      }
+      function hideWay() {
+        clearTimeout(wayT);
+        ghost.setAttribute('hidden', '');
+      }
+
+      function goHome() {
+        cancelAnimationFrame(raf);
+        if (REDUCED) { x = home.x; y = home.y; put(); return; }
+        const x0 = x, y0 = y, t0 = performance.now(), T = 620;
+        const go = t => {
+          const k = clamp((t - t0) / T, 0, 1), q = k - 1;
+          const e = 1 + 2.4 * q * q * q + 1.4 * q * q;                  // a little past home, and back
+          x = x0 + (home.x - x0) * e;
+          y = y0 + (home.y - y0) * e;
+          put();
+          if (k < 1) raf = requestAnimationFrame(go);
+        };
+        raf = requestAnimationFrame(go);
+      }
+
+      // the closer it gets, the more the padlock pulls it in
+      function follow(px, py) {
+        const o = center(hole);
+        const tx = x + w / 2, ty = y + h * TIP;
+        const d = Math.min(Math.hypot(tx - o.x, ty - o.y), Math.hypot(px - o.x, py - o.y));
+        const pull = d < NEAR ? Math.pow(1 - d / NEAR, .8) * .92 : 0;
+        grab.d = d;
+        lock.classList.toggle('is-near', d < NEAR);
+        put(x + (o.x - tx) * pull, y + (o.y - ty) * pull);
+        if (d < IN) use();
+      }
+
+      key.addEventListener('pointerdown', e => {
+        if (!ready || used || grab || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        cancelAnimationFrame(raf);
+        if (falling) falling.cancel();
+        hideWay();
+        grab = { id: e.pointerId, ox: e.clientX - x, oy: e.clientY - y, x: e.clientX, y: e.clientY, far: 0, d: 1e4 };
+        try { key.setPointerCapture(e.pointerId); } catch (_) { /* fine */ }
+        key.classList.add('is-held');
+        if (navigator.vibrate) navigator.vibrate(10);
+      });
+      key.addEventListener('pointermove', e => {
+        if (!grab || e.pointerId !== grab.id) return;
+        grab.far = Math.max(grab.far, Math.hypot(e.clientX - grab.x, e.clientY - grab.y));
+        // her finger slides down to the heart of the key, so it never hides the rest
+        if (e.pointerType !== 'mouse' && grab.far > 6) {
+          grab.ox += (w * .5 - grab.ox) * .14;
+          grab.oy += (h * .84 - grab.oy) * .14;
+        }
+        x = e.clientX - grab.ox;
+        y = e.clientY - grab.oy;
+        follow(e.clientX, e.clientY);
+      });
+      function release(e) {
+        if (!grab || e.pointerId !== grab.id) return;
+        const g = grab;
+        grab = null;
+        key.classList.remove('is-held');
+        lock.classList.remove('is-near');
+        const r = lock.getBoundingClientRect();
+        const over = e.type === 'pointerup' && e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 6 && e.clientY < r.bottom + 6;
+        if (g.far > 8 && (g.d < DROP || over)) { use(); return; }
+        goHome();
+        if (g.far <= 8) help();
+        else guide(1700);
+      }
+      key.addEventListener('pointerup', release);
+      key.addEventListener('pointercancel', release);
+      key.addEventListener('click', e => { if (e.detail === 0 && ready) use(); });       // Enter on a keyboard
+      key.addEventListener('contextmenu', e => e.preventDefault());
+      addEventListener('resize', rest);
+
+      // she taps instead of dragging: show how, and after a few taps the key goes by itself
+      function help() {
+        if (!ready || used) return;
+        helps++;
+        if (helps >= 3) { use(); return; }
+        replay(hint, 'is-pulse');
+        showWay();
+      }
+
+      function use() {
+        if (used || step !== 'key') return;
+        used = true;
+        step = 'open';
+        grab = null;
+        cancelAnimationFrame(raf);
+        if (falling) falling.cancel();
+        hideWay();
+        key.classList.remove('is-held');
+        lock.classList.remove('is-near');
+        unlock().catch(err => { console.error(err); enterMain(); });
+      }
+
+      return { fall, help };
+    })();
+
+    /* ---------- the key goes in, turns… click! ---------- */
+    async function unlock() {
       tl.stop();
-      L.Content.build();                // (already done, unless she tapped very quickly)
-      L.Player.start();                 // must happen inside her tap so phones allow the music
+      env.classList.add('is-still');
+      const from = key.getBoundingClientRect();
+      key.style.translate = '';
+      key.classList.add('is-in');
+      key.tabIndex = -1;
+      hang.appendChild(key);
+      if (!REDUCED && key.animate) {
+        const to = key.getBoundingClientRect();
+        const dx = from.left + from.width / 2 - to.left - to.width / 2;
+        const dy = from.top + from.height * .03 - to.top - to.height * .03;
+        const T = clamp(Math.hypot(dx, dy) * 2.2, 200, 800);
+        key.animate([
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${(from.width / (to.width || 1)).toFixed(3)})` },
+          { transform: 'none' }
+        ], { duration: T, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+        await sleep(T + 20);
+      }
+      key.classList.add('is-pushed');
+      await sleep(REDUCED ? 80 : 280);
+      key.classList.add('is-turned');
+      await sleep(REDUCED ? 80 : 430);
+      lock.classList.add('is-open');
+      sfx('padlock');
+      if (navigator.vibrate) navigator.vibrate([14, 50, 26]);
+      try { L.Player.start(); } catch (err) { console.error(err); }     // the envelope song, all of it
+      const c = center(hole);
+      burst(c.x, c.y, 14, { spread: 120, rise: 80, size: [12, 26] });
+      await sleep(REDUCED ? 300 : 640);
+      lock.classList.add('is-fallen');
+      env.classList.add('is-free');
+      await sleep(REDUCED ? 80 : 440);
+
       sfx('envelope');
       scene.classList.add('is-opening');
-      no.classList.add('is-gone');
-      const sr = $('#envSeal').getBoundingClientRect();
-      burst(sr.left + sr.width / 2, sr.top + sr.height / 2, 14, { spread: 120, rise: 80, size: [12, 26] });
       env.classList.add('is-open');
       if (REDUCED) {
         await sleep(1400);
@@ -641,26 +996,47 @@
         return;
       }
       await sleep(2250);
-      Unfold.play();
+      await Unfold.play();
     }
 
-    no.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') runAway(); });
-    no.addEventListener('pointerdown', e => {
-      if (!surrendered()) { e.preventDefault(); runAway(); }
+    /* ---------- "Yes": the key is hers ---------- */
+    function sayYes() {
+      if (step !== 'ask') return;
+      step = 'key';
+      L.Content.build();                // (already done, unless she tapped very quickly)
+      // phones only play music that a tap has started, and this is that tap: her song gets
+      // ready now without a sound, and begins when the padlock opens
+      try { L.Player.prime(); } catch (err) { console.error(err); }
+      const c = center(yes);
+      burst(c.x, c.y, 10, { spread: 90, rise: 80, size: [12, 24] });
+      No.leave();
+      scene.classList.add('has-key');
+      question.textContent = words('keyTitle', 'This key is yours, my love');
+      hint.textContent = words('keyHint', 'hold it and drag it to the padlock ♡');
+      tease.textContent = '';
+      replay(question, 'is-new');
+      Key.fall();
+    }
+    // only a tap that began on "Yes" is a yes ("No" may have jumped away from under her finger)
+    let down = null;
+    scene.addEventListener('pointerdown', e => { down = e.target; }, { passive: true, capture: true });
+    yes.addEventListener('click', e => { if (!e.detail || !down || yes.contains(down)) sayYes(); });
+
+    $('#envLockBtn').addEventListener('click', () => {
+      if (step === 'open') return;
+      replay(lock, 'is-shaking');
+      sfx('key', { rattle: true });
+      if (step === 'key') Key.help();
+      else say(words('locked', "It's locked 🔒 Say yes and I'll give you the key"));
     });
-    no.addEventListener('click', () => {
-      if (performance.now() - lastMove < 400) return;
-      if (surrendered()) open();
-      else runAway();
-    });
-    yes.addEventListener('click', open);
-    $('#envSeal').addEventListener('click', open);
-    addEventListener('resize', () => {
-      if (!no.classList.contains('is-runaway')) return;
-      no.style.left = clamp(parseFloat(no.style.left) || 0, 10, innerWidth - no.offsetWidth - 10) + 'px';
-      no.style.top = clamp(parseFloat(no.style.top) || 0, 10, innerHeight - no.offsetHeight - 10) + 'px';
-    });
-    return { open };
+
+    L.later(() => { no.textContent = lines('noTexts', NO_TEXTS)[0]; });
+
+    return {
+      arrive() { arrived = performance.now(); },
+      // once everything rests, "No" starts to wander (and never stops)
+      wake() { setTimeout(No.start, Math.max(300, arrived + 2900 - performance.now())); }
+    };
   })();
 
   /* ------------------------------------------------------------------ */
@@ -669,12 +1045,16 @@
   const Unfold = (() => {
     const box = $('#unfold');
     const paper = $('#ufPaper');
-    const [first, rest] = L.titleParts(txt('hero.title', 'Happy Monthsary'));
-    $('#ufHappy').textContent = first;
-    $('#ufMonth').textContent = rest;
-    if (!first) $('#ufHappy').hidden = true;
-    L.splitChars($('#ufMonth'));
-    $('#ufDate').textContent = fmtDate(new Date());
+    // written once your own words have arrived
+    L.later(() => {
+      const [first, rest] = L.titleParts(txt('hero.title', 'Happy Monthsary'));
+      const happy = $('#ufHappy'), month = $('#ufMonth');
+      happy.textContent = first;
+      happy.hidden = !first;
+      month.textContent = rest;
+      L.splitChars(month);
+      $('#ufDate').textContent = fmtDate(new Date());
+    });
 
     async function play() {
       const src = $('#envLetter');
@@ -739,8 +1119,6 @@
     setTimeout(() => {
       env.classList.remove('is-active', 'is-leaving');
       env.hidden = true;
-      const no = $('#btnNo');
-      if (no) no.remove();
     }, 1250);
   }
 

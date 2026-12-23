@@ -158,7 +158,7 @@
   // a few hearts wherever she taps
   document.addEventListener('pointerdown', e => {
     if (state.stage === 'lock') return;
-    if (e.target.closest('.r-card, .seek, .lightbox, .btn-no, #btnKiss, .key, .cf-stage, .cake, #btnBlow, .fly-card, .sfx-toggle, .mini, .rail')) return;
+    if (e.target.closest('.r-card, .seek, .lightbox, .btn-no, .env-key, #btnKiss, .key, .cf-stage, .cake, #btnBlow, .fly-card, .sfx-toggle, .mini, .rail')) return;
     burst(e.clientX, e.clientY, small() ? 5 : 7, { spread: 46, rise: 70, size: [10, 20] });
   }, { passive: true });
 
@@ -347,6 +347,7 @@
   const PHOTOS = onlyPhotos(CFG.photos);        // the 3D photo walk
   const WALL = onlyPhotos(CFG.wallPhotos);      // the photo wall
   const HEART = onlyPhotos(CFG.heartPhotos);    // the heart made of photos, at the end
+  const HANG = onlyPhotos(CFG.heroPhotos);      // the little ones hanging around "Happy Monthsary"
   const PLACEHOLDER_COLORS = [['#ffd6e0', '#f7a1b8'], ['#ffe5d4', '#f6a6a0'], ['#efdcff', '#f5a3c7'], ['#ffe9ec', '#f48fb1'], ['#fde2f3', '#c9b6f2'], ['#fff0e0', '#f9a8b5']];
 
   function placeholderFor(label, i = 0) {
@@ -420,7 +421,7 @@
     });
   }
   const thumbOf = src => {
-    const p = [PHOTOS, WALL, HEART].map(l => l.find(x => x.src === src)).find(Boolean);
+    const p = [PHOTOS, WALL, HEART, HANG].map(l => l.find(x => x.src === src)).find(Boolean);
     return (p && p.thumb) || src;
   };
 
@@ -432,6 +433,7 @@
     PHOTOS.splice(0, PHOTOS.length, ...onlyPhotos(CFG.photos));
     WALL.splice(0, WALL.length, ...onlyPhotos(CFG.wallPhotos));
     HEART.splice(0, HEART.length, ...onlyPhotos(CFG.heartPhotos));
+    HANG.splice(0, HANG.length, ...onlyPhotos(CFG.heroPhotos));
     applyTexts();
     Object.assign(window.Love, { herName, yourName, START });
   }
@@ -924,7 +926,7 @@
     CFG, $, $$, rand, pick, sleep, clamp, get, esc, pad, fmtTime, shuffle, txt, sfx, cssUrl,
     html, DPR, REDUCED, FINE, small, herName, yourName, HEART_PATH, HEART_SVG, PINKS, state,
     titleParts, parseDate, fmtDate, START, monthsaries, splitWords, splitChars,
-    burst, toast, Flora, PHOTOS, WALL, HEART, placeholder, placeholderFor, smartImg, photoImg, resolveImg, thumbOf,
+    burst, toast, Flora, PHOTOS, WALL, HEART, HANG, placeholder, placeholderFor, smartImg, photoImg, resolveImg, thumbOf,
     heartPt, Fireworks, Confetti, Scroll, tilt,
     applyTexts, applyConfig, later: fn => later.push(fn), runLater
   };

@@ -8,7 +8,7 @@ window.Love.later(() => {
   const L = window.Love;
   const { CFG, $, $$, rand, pick, clamp, esc, pad, shuffle, txt, sfx, DPR, REDUCED, small, FINE,
     yourName, HEART_SVG, PINKS, titleParts, fmtDate, parseDate, START, monthsaries,
-    splitWords, splitChars, burst, toast, Flora, PHOTOS, WALL, HEART, placeholder, placeholderFor, smartImg, photoImg,
+    splitWords, splitChars, burst, toast, Flora, PHOTOS, WALL, HEART, HANG, placeholder, placeholderFor, smartImg, photoImg,
     resolveImg, Fireworks, Confetti, Scroll } = L;
 
   /* ------------------------------------------------------------------ */
@@ -34,8 +34,10 @@ window.Love.later(() => {
       });
       Flora.bouquet($('#bouquetLeft'), 0);
       Flora.bouquet($('#bouquetRight'), 1);
+      Hang.build();
     }
     function start() {
+      Hang.layout();
       Scroll.add(hero, (rTop, rBot, it) => Scroll.setVar(it, '--hx', clamp(-rTop / (it.h * .8), 0, 1)));
       if (REDUCED) return;
       const fw = Fireworks($('#heroFireworks'), { min: 1800, max: 3400 });
@@ -47,6 +49,144 @@ window.Love.later(() => {
       }, 2600);
     }
     return { build, start };
+  })();
+
+  /* ------------------------------------------------------------------ */
+  /*  little photos hanging on strings around the greeting               */
+  /* ------------------------------------------------------------------ */
+  const Hang = (() => {
+    const MOST = 8;
+    const LEAN = [-5, 4, -3, 6, -6, 3, -4, 5];              // each one hangs a little crooked
+    const hero = $('#hero'), box = $('#heroHang');
+    const cards = [], hearts = [];
+    let W = 0, H = 0;
+
+    function hangUp(inner, cls) {
+      const el = document.createElement('div');
+      el.className = 'hang-item' + cls;
+      el.innerHTML = `<div class="hang-sway"><i class="hang-string" aria-hidden="true"></i>${inner}</div>`;
+      el.hidden = true;
+      el.style.setProperty('--dur', rand(3.4, 5.4).toFixed(2) + 's');
+      el.style.setProperty('--delay', (-rand(0, 5)).toFixed(2) + 's');
+      box.appendChild(el);
+      return el;
+    }
+
+    // where some words really are (without the empty space beside them)
+    function wordsAt(el) {
+      if (!el || el.hidden || !el.textContent.trim()) return null;
+      const parts = $$('.sw', el);
+      let w;
+      if (parts.length) {                                   // big letters fly around, their words don't
+        w = Math.max(...parts.map(p => p.offsetLeft + p.offsetWidth)) - Math.min(...parts.map(p => p.offsetLeft));
+      } else {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        w = r.getBoundingClientRect().width / (el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1);
+      }
+      w = Math.min(w, W);
+      return { l: (W - w) / 2, r: (W + w) / 2, t: Scroll.docTop(el) - Scroll.docTop(hero) };
+    }
+
+    function layout(again) {
+      const w = hero.clientWidth, h = hero.clientHeight;
+      if (!w || !h || (again !== true && w === W && h === H)) return;
+      W = w;
+      H = h;
+      const phone = W < 640, tablet = !phone && W < 1000;
+      const size = phone ? clamp(W * .15, 46, 62) : tablet ? clamp(W * .105, 72, 94) : clamp(W * .074, 86, 116);
+      const gap = phone ? 9 : 11, pad = phone ? 5 : 12, least = phone ? 14 : 28;
+      const left = phone ? 5 : 20, right = phone ? 13 : 36;          // the line with the chapters is on the right
+      const words = [$('.hero-eyebrow', hero), $('#heroHappy'), $('#heroMonth')].map(wordsAt).filter(Boolean);
+      const flowers = parseFloat(getComputedStyle($('#bouquetLeft')).height) || 0;
+      const floor = Math.min(H * .6, H + 8 - flowers * .8);
+      const corner = $('#sfxToggle').getBoundingClientRect();       // the little sound button
+
+      // the lowest a thing of this width may reach here: above the words, above the flowers
+      const low = (x, half) => words.reduce((y, b) =>
+        (x + half + pad > b.l && x - half - pad < b.r ? Math.min(y, b.t - (phone ? 6 : 10)) : y), floor);
+      const high = (x, half) => (x + half + 6 > corner.left && x - half - 6 < corner.right ? Math.max(least, corner.bottom + 8) : least);
+      // every spot along the top where a thing fits, and how long its string can be there
+      const spotsFor = (wide, tall) => {
+        const out = [];
+        for (let x = left + wide / 2; x <= W - right - wide / 2; x += 3) {
+          const a = high(x, wide / 2), b = low(x, wide / 2) - tall;
+          if (b >= a) out.push({ x, a, b });
+        }
+        return out;
+      };
+      // spread n of them evenly over those spots (or say it's too many)
+      function spread(spots, n, wide) {
+        if (!spots.length) return null;
+        const edge = n < 3 ? .14 : n < 5 ? .04 : 0;
+        const got = Array.from({ length: n }, (_, i) =>
+          spots[Math.round((edge + (1 - 2 * edge) * (n > 1 ? i / (n - 1) : .1)) * (spots.length - 1))]);
+        return got.every((s, i) => !i || s.x - got[i - 1].x >= wide + gap) ? got : null;
+      }
+
+      let shown = null, cw = size;
+      for (let n = Math.min(cards.length, phone ? 5 : tablet ? 6 : MOST); n && !shown; n--) {
+        for (const k of [1, .92, .85]) {
+          cw = Math.round(size * k);
+          shown = spread(spotsFor(cw, cw * 1.17), n, cw);
+          if (shown) break;
+        }
+      }
+      shown = shown || [];
+      const DEEP = phone ? [1, .2, .8] : [1, .5, .15, .9];          // long strings outside, a mix inside
+      cards.forEach((el, i) => {
+        const s = shown[i];
+        el.hidden = !s;
+        if (!s) return;
+        const out = Math.min(i, shown.length - 1 - i);
+        place(el, s.x, s.a + (s.b - s.a) * DEEP[out % DEEP.length], cw);
+      });
+
+      // paper hearts in the wider gaps
+      const hs = phone ? 13 : 20;
+      const free = [];
+      const spots = spotsFor(hs, hs);
+      for (let i = 0; i <= shown.length && shown.length; i++) {
+        const l = i ? shown[i - 1].x + cw / 2 : 0, r = i < shown.length ? shown[i].x - cw / 2 : W;
+        const here = spots.filter(s => s.x > l + hs * .9 && s.x < r - hs * .9);
+        if (here.length) free.push(here[here.length >> 1]);
+      }
+      hearts.forEach((el, i) => {
+        const s = free[i];
+        el.hidden = !s;
+        if (s) place(el, s.x, s.a + (Math.min(s.b, s.a + H * .3) - s.a) * [.3, .75, .5, .9, .2, .6][i % 6], hs);
+      });
+    }
+
+    function place(el, x, len, wide) {
+      el.style.left = x.toFixed(1) + 'px';
+      el.style.setProperty('--len', len.toFixed(1));
+      el.style.setProperty('--cw', String(wide));
+      el.style.setProperty('--sw', clamp(260 / len, 1, 3).toFixed(2) + 'deg');       // long strings swing less
+    }
+
+    function build() {
+      if (!HANG.length) { box.hidden = true; return; }
+      HANG.slice(0, MOST).forEach((p, i) => {
+        const el = hangUp(`<button class="hang-card" type="button" aria-label="${esc(p.caption || 'Open photo')}"><span class="hang-photo"></span></button>`, '');
+        el.style.setProperty('--i', i);
+        el.style.setProperty('--rot', LEAN[i % LEAN.length] + 'deg');
+        $('.hang-photo', el).appendChild(photoImg(i, false, true, HANG));
+        $('.hang-card', el).addEventListener('click', () => Lightbox.open(HANG, i));
+        cards.push(el);
+      });
+      for (let i = 0; i < 6; i++) {
+        const el = hangUp(`<span class="hang-heart" aria-hidden="true">${HEART_SVG}</span>`, ' hang-item--heart');
+        el.style.setProperty('--i', i + .5);
+        el.style.setProperty('--c', PINKS[i % PINKS.length]);
+        hearts.push(el);
+      }
+      layout();
+      let raf = 0;
+      addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout(true));
+    }
+    return { build, layout: () => { if (HANG.length) layout(true); } };
   })();
 
   /* ------------------------------------------------------------------ */
@@ -178,7 +318,21 @@ window.Love.later(() => {
     const tl = $('#timeline');
     const list = (CFG.timeline || []).filter(t => t && (t.title || t.text));
     let items = [], offs = [];
-    const lit = [];
+    const lit = [], pics = [];              // pics = the photos of our story, for the closer look
+
+    // the whole photo shows, whatever its shape (nothing is cut off), and a soft copy of it
+    // fills the space beside a tall one
+    function whole(b, img) {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return;
+      b.style.setProperty('--ar', (w / h).toFixed(4));
+      try {
+        const c = $('canvas', b);
+        c.width = 24;
+        c.height = clamp(Math.round(24 * h / w), 8, 60);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      } catch (_) { /* the pink behind it is fine too */ }
+    }
 
     function dateText(v) {
       const s = String(v || '').trim();
@@ -198,7 +352,7 @@ window.Love.later(() => {
         el.innerHTML = `
           <span class="tl-dot" aria-hidden="true">${HEART_SVG}</span>
           <div class="tl-card">
-            ${t.photo ? '<div class="tl-photo"></div>' : ''}
+            ${t.photo ? `<button class="tl-photo" type="button" aria-label="${esc('See the whole photo' + (t.title ? ': ' + t.title : ''))}"><canvas class="tl-soft" width="1" height="1" aria-hidden="true"></canvas><span class="tl-zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-zoom"/></svg></span></button>` : ''}
             <div class="tl-body">
               ${date ? `<p class="tl-date">${esc(date)}</p>` : ''}
               ${t.title ? `<h3 class="tl-title script">${esc(t.title)}</h3>` : ''}
@@ -206,8 +360,12 @@ window.Love.later(() => {
             </div>
           </div>`;
         if (t.photo) {
-          const src = String(t.photo);
-          $('.tl-photo', el).appendChild(smartImg(src, { alt: t.title || '', fallback: placeholderFor(src, i + 1) }));
+          const src = String(t.photo), b = $('.tl-photo', el);
+          const k = pics.push({ src, caption: t.title || '' }) - 1;
+          const img = smartImg(src, { alt: t.title || 'us', lazy: false, fallback: placeholderFor(src, i + 1) });
+          img.addEventListener('load', () => whole(b, img));
+          b.insertBefore(img, $('.tl-zoom', b));
+          b.addEventListener('click', () => Lightbox.open(pics, k));
         }
         tl.appendChild(el);
       });
@@ -551,7 +709,7 @@ window.Love.later(() => {
     const cap = $('#lbCap');
     const count = $('#lbCount');
     const frame = $('#lbFrame');
-    // the photos of the place she opened it from (the 3D walk, the wall or the heart)
+    // the photos of the place she opened it from (the hanging ones, our story, the 3D walk…)
     let list = PHOTOS, i = 0, isOpen = false, sx = 0, sy = 0, swiped = false, lastFocus = null, hideT = 0;
     img.draggable = false;
 
@@ -577,6 +735,7 @@ window.Love.later(() => {
     function open(from, k) {
       if (!from || !from.length) return;
       list = from;
+      lb.classList.toggle('is-single', list.length < 2);
       clearTimeout(hideT);
       lastFocus = document.activeElement;
       img.removeAttribute('src');
@@ -602,7 +761,7 @@ window.Love.later(() => {
     lb.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; swiped = false; });
     lb.addEventListener('pointerup', e => {
       const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2 && !e.target.closest('.lb-btn')) {
+      if (list.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2 && !e.target.closest('.lb-btn')) {
         swiped = true;
         show(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
       }
@@ -612,6 +771,7 @@ window.Love.later(() => {
     addEventListener('keydown', e => {
       if (!isOpen) return;
       if (e.key === 'Escape') close();
+      else if (list.length < 2) return;
       else if (e.key === 'ArrowRight') show(i + 1, 1);
       else if (e.key === 'ArrowLeft') show(i - 1, -1);
     });

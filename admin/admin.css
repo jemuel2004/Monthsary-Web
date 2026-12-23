@@ -309,6 +309,59 @@ select.f-input { padding-right: 30px; }
 .song-file audio { flex: 1 1 220px; height: 38px; min-width: 0; }
 .song-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .song-card.is-busy { display: grid; gap: 10px; }
+.open-song { padding: 14px; border: 1px solid #f7cbd9; border-radius: 14px; background: linear-gradient(135deg, #fff0f5, #fff7f0); }
+.badge { display: inline-block; margin-left: 6px; padding: 3px 10px; border-radius: 999px; background: var(--soft); font-size: .8rem; }
+/* the piece of a song: the pink window slides over the whole song */
+.cut { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.cut-strip {
+  position: relative;
+  height: 48px;
+  margin: 6px 0 10px;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(90deg, rgba(194, 24, 91, .28) 0 2px, transparent 2px 9px) 0 50% / 100% 18px no-repeat,
+    var(--soft);
+  overflow: hidden;
+}
+.cut-strip input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.cut-strip input::-webkit-slider-runnable-track { height: 48px; background: none; }
+.cut-strip input::-moz-range-track { height: 48px; background: none; }
+.cut-strip input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--w, 20%);
+  height: 48px;
+  border: 3px solid var(--accent);
+  border-radius: 12px;
+  background: rgba(224, 87, 127, .28);
+  cursor: grab;
+}
+.cut-strip input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--w, 20%);
+  height: 48px;
+  border: 3px solid var(--accent);
+  border-radius: 12px;
+  background: rgba(224, 87, 127, .28);
+  cursor: grab;
+}
+.cut-strip input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; border-radius: 12px; }
+.cut-strip i { position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--accent-2); opacity: 0; pointer-events: none; }
+.cut-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.cut-time { font-variant-numeric: tabular-nums; }
+.cut-tools { display: inline-flex; align-items: center; gap: 6px; }
+.cut-lens { margin-top: 10px; font-size: .9rem; }
+.cut.is-waiting .cut-strip { opacity: .5; }
+.cut-short { margin: 8px 0 0; }
 
 /* ---------- voice ---------- */
 .audio-box { display: grid; gap: 10px; }

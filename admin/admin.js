@@ -11,8 +11,11 @@
   const MAX_FILE = 25 * 1024 * 1024;     // Cloudflare's limit per file
   const PHOTO_MAX = 1600, THUMB_MAX = 640;
   const HEART_SPOTS = 46;                // the spots in the heart of photos (see js/chapters.js)
+  const HANG_SPOTS = 8;                  // the photos that fit around "Happy Monthsary" (also there)
+  const CUT = 30, CUTS = [10, 15, 20, 25, 30];      // a piece of a song: 30 seconds at most (see js/music.js)
   // the places on her site that have their own photos ("Move to…" sends a photo between them)
   const PHOTO_PLACES = [
+    { path: 'heroPhotos', name: 'the hanging photos' },
     { path: 'photos', name: 'the 3D photo walk' },
     { path: 'wallPhotos', name: 'the photo wall' },
     { path: 'heartPhotos', name: 'the heart of photos' }
@@ -235,6 +238,9 @@
     if (!r.ok) return fail("Couldn't load your saved things. Please try again.");
     data = merge(clone(DEFAULTS), r.j.content || {});
     delete data.previewCode;
+    // the old last words of "No" were a yes: it never gives up any more, so they are gone
+    const no = get(data, 'envelope.noTexts');
+    if (Array.isArray(no)) data.envelope.noTexts = no.filter(t => !/^\s*okay fine\W*yes\b/i.test(t));
     render();
     show('Editor');
     setDirty(false);
@@ -346,7 +352,8 @@
   /* ------------------------------------------------------------------ */
   const SOUND_LABELS = {
     tap: 'Keypad buttons', wrong: 'Wrong code', unlock: 'Right code', heartbeat: 'The glowing heart beating',
-    boing: 'The "No" button running away', envelope: 'The seal cracking', unfold: 'The letter unfolding',
+    boing: 'The "No" button running away', key: 'The key falling to her', padlock: 'The padlock opening',
+    envelope: 'The envelope opening', unfold: 'The letter unfolding',
     sparkle: '"Happy Monthsary" appearing', whoosh: 'Moving to a new chapter', photo: 'Opening a photo',
     flip: 'Reason cards turning', kiss: 'The kiss button', blow: 'Blowing out the candles', wish: 'Wish granted',
     fireworks: 'Fireworks'
@@ -354,6 +361,9 @@
 
   // Each place on her site has its own photos, so no photo repeats from one place to another.
   const SECTIONS = [
+    { id: 'hang', icon: '🎀', title: 'Hanging photos', short: 'Hanging', open: true,
+      hint: `Little photos hanging on strings around "Happy Monthsary", like decorations. They only show here, and she can tap one to see it big. ${HANG_SPOTS} fit on a computer and about 5 on a phone. If you leave it empty, nothing hangs there.`,
+      fields: [{ type: 'photos', path: 'heroPhotos', spots: HANG_SPOTS, over: `only the first ${HANG_SPOTS} hang there` }] },
     { id: 'photos', icon: '📸', title: '3D photo walk', short: '3D walk', open: true,
       hint: 'The photos she flies through in 3D. They only show here. Photos are made smaller before uploading, so they load fast on her phone.',
       fields: [
@@ -369,9 +379,9 @@
       ] },
     { id: 'heart', icon: '💞', title: 'Heart of photos', short: 'Heart', open: true,
       hint: `The photos that fly together into a big heart at the very end. They only show here, each one once. The heart has ${HEART_SPOTS} spots, and the spots without a photo stay pink.`,
-      fields: [{ type: 'photos', path: 'heartPhotos', spots: HEART_SPOTS }] },
+      fields: [{ type: 'photos', path: 'heartPhotos', spots: HEART_SPOTS, over: `only ${HEART_SPOTS} fit in the heart` }] },
     { id: 'songs', icon: '🎶', title: 'Songs', open: true,
-      hint: 'The first song starts when she taps "Yes" on the envelope. mp3 or m4a, 25 MB at most each.',
+      hint: 'One song plays in full when the envelope opens. In "The Soundtrack of Us", each song plays only the piece you choose, 30 seconds at most. mp3 or m4a, 25 MB at most each.',
       fields: [{ type: 'songs' }, { type: 'text', path: 'music.subtitle', label: 'Line under the music title' }] },
     { id: 'names', icon: '💕', title: 'Names & your date', short: 'Names',
       fields: [
@@ -396,7 +406,7 @@
             { type: 'text', path: 'date', label: 'Date', help: 'Any words, or "start" for your start date, or "today".' },
             { type: 'text', path: 'title', label: 'Title' },
             { type: 'textarea', path: 'text', label: 'What happened' },
-            { type: 'image', path: 'photo', thumbPath: 'photoThumb', label: 'Photo (optional)', help: 'Its own photo: it only shows in this moment.' }
+            { type: 'image', path: 'photo', thumbPath: 'photoThumb', label: 'Photo (optional)', help: 'Its own photo: it only shows in this moment. She sees the whole photo, and a tap opens it big.' }
           ] }
       ] },
     { id: 'letter', icon: '💌', title: 'Love letter', short: 'Letter',
@@ -444,7 +454,10 @@
         { type: 'heading', label: 'The envelope' },
         { type: 'text', path: 'envelope.eyebrow', label: 'Small line above her name' },
         { type: 'text', path: 'envelope.question', label: 'The question' },
-        { type: 'strings', path: 'envelope.noTexts', label: 'What the "No" button says each time', item: 'text' },
+        { type: 'text', path: 'envelope.locked', label: 'When she taps the padlock first' },
+        { type: 'text', path: 'envelope.keyTitle', label: 'When she says yes and gets the key' },
+        { type: 'text', path: 'envelope.keyHint', label: 'How to use the key' },
+        { type: 'strings', path: 'envelope.noTexts', label: 'What the "No" button says each time', item: 'text', help: 'It never stops moving and never becomes a yes. After the last one it starts again.' },
         { type: 'strings', path: 'envelope.teases', label: 'Teasing messages when she taps "No"', item: 'message' }
       ] },
     { id: 'sounds', icon: '🔊', title: 'Sound effects', short: 'Sounds',
@@ -735,7 +748,7 @@
     return wrap;
   }
 
-  /* ---------- the photos of one place (the 3D walk, the wall or the heart) ---------- */
+  /* ---------- the photos of one place (hanging, the 3D walk, the wall or the heart) ---------- */
   const photoGrids = {};       // place -> redraw, so a photo moved to another place shows up there
 
   function photosField(def) {
@@ -759,7 +772,7 @@
       grid.appendChild(addTile);
       const n = arr.length;
       let label = n === 1 ? '1 photo' : `${n} photos`;
-      if (def.spots) label = n > def.spots ? `${n} photos · only ${def.spots} fit in the heart` : `${n} of ${def.spots} spots`;
+      if (def.spots) label = n > def.spots ? `${n} photos · ${def.over}` : `${n} of ${def.spots} spots`;
       count.textContent = label;
     }
     photoGrids[place] = draw;
@@ -864,9 +877,32 @@
 
   /* ---------- songs ---------- */
   const isBox = s => /^(musicbox|built-?in)$/i.test(String((s && s.src) || '').trim());
+  const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  let hush = null;            // stops the piece you're listening to
+
   function songsField() {
     const wrap = el('div', 'songs');
     const list = el('div', 'song-list');
+    const hasFile = s => isMedia(s.src) || isBox(s);
+    // the song for the envelope: the one you chose, or else the first one that has a file
+    const openingOf = songs => songs.find(s => s.opening === true && hasFile(s)) || songs.find(hasFile);
+
+    const pick = el('label', 'field open-song', `<span class="f-label">💌 When the envelope opens, this song plays</span><span class="f-help">All of it, from the beginning to the end. It goes on while she scrolls.</span>`);
+    const sel = el('select', 'f-input');
+    pick.appendChild(sel);
+    sel.addEventListener('change', () => {
+      data.songs.forEach((s, i) => { if (i === +sel.value) s.opening = true; else delete s.opening; });
+      changed();
+      draw();
+      toast('Song for the envelope chosen ♡ Remember to Save.', 'ok');
+    });
+    function drawPick() {
+      const songs = data.songs, now = openingOf(songs);
+      sel.innerHTML = songs.map((s, i) => `<option value="${i}"${hasFile(s) ? '' : ' disabled'}>${esc((s.title || 'Untitled') + (hasFile(s) ? '' : ' (no song file yet)'))}</option>`).join('')
+        || '<option value="">Add a song first</option>';
+      sel.value = now ? String(songs.indexOf(now)) : '';
+      sel.disabled = !now;
+    }
     const addBox = btn('+ Add the music box', 'btn btn-soft', () => {
       data.songs.push({ title: 'A Little Lullaby', artist: 'music box ♡', src: 'musicbox', cover: '', note: 'a tiny melody, just for you', lyric: '' });
       changed();
@@ -874,12 +910,14 @@
     });
     const actions = el('div', 'song-actions');
     actions.append(btn('+ Add a song', 'btn btn-primary', () => choose()), addBox);
-    wrap.append(list, actions);
+    wrap.append(pick, list, actions);
     const busy = [];
 
     function draw() {
       const songs = data.songs || (data.songs = []);
+      if (hush) hush();
       list.innerHTML = '';
+      drawPick();
       songs.forEach((s, i) => list.appendChild(card(s, i)));
       busy.forEach(b => list.appendChild(b.el));
       addBox.hidden = songs.some(isBox);
@@ -893,7 +931,7 @@
         : isMedia(s.src) ? '✓ Song uploaded'
           : `✗ No song file yet${s.src ? ` <span class="muted">(${esc(s.src)})</span>` : ''}`;
       c.innerHTML = `
-        <div class="obj-head"><span class="obj-num">${i === 0 ? '▶ Plays first' : 'Song ' + (i + 1)}</span></div>
+        <div class="obj-head"><span class="obj-num">Song ${i + 1}${s === openingOf(data.songs) ? ' <span class="badge">💌 opens the envelope</span>' : ''}</span></div>
         <div class="two">
           <label class="field"><span class="f-label">Title</span><input class="f-input" data-k="title"></label>
           <label class="field"><span class="f-label">Artist</span><input class="f-input" data-k="artist"></label>
@@ -904,20 +942,110 @@
       $$('[data-k]', c).forEach(inp => {
         const k = inp.dataset.k;
         inp.value = s[k] || '';
-        inp.addEventListener('input', () => { s[k] = inp.value; changed(); });
+        inp.addEventListener('input', () => { s[k] = inp.value; changed(); if (k === 'title') drawPick(); });
       });
       const fileRow = $('.song-file', c);
       if (isMedia(s.src)) {
         const a = el('audio');
         a.controls = true;
-        a.preload = 'none';
+        a.preload = 'metadata';
         a.src = s.src;
         fileRow.appendChild(a);
+        fileRow.after(cutter(s, a));
       }
       fileRow.appendChild(btn(isMedia(s.src) ? 'Replace song' : isBox(s) ? 'Use my own song instead' : 'Choose song file', 'btn btn-soft btn-sm', () => choose(i)));
       c.appendChild(imageField({ label: 'Cover photo (optional)', path: 'cover', thumbPath: 'coverThumb', help: 'Its own photo. Without one, the song gets a pink cover.' }, s));
       $('.obj-head', c).appendChild(tools(data.songs, i, draw, { confirm: 'Remove this song?' }));
       return c;
+    }
+
+    // which piece of the song plays among the covers: slide the window over the song
+    function cutter(s, a) {
+      const box = el('div', 'cut', `
+        <span class="f-label">✂️ The piece that plays in "The Soundtrack of Us"</span>
+        <span class="f-help">Slide the pink window to the best part of the song.</span>
+        <div class="cut-strip"><input type="range" min="0" step="1" aria-label="Where the piece starts"><i></i></div>
+        <div class="cut-row"><b class="cut-time"></b><span class="cut-tools"></span></div>
+        <div class="cut-row cut-lens"><span class="muted">How long</span><div class="seg" role="group" aria-label="How long the piece is"></div></div>
+        <p class="f-help cut-short" hidden></p>`);
+      const strip = $('.cut-strip', box), range = $('input', box), head = $('i', strip), seg = $('.seg', box);
+      let dur = 0, listening = false, slow = false;
+      const len = () => Math.max(5, Math.min(CUT, +s.clipLen || CUT));
+      const most = () => Math.max(0, Math.floor(dur - len()));
+      const from = () => Math.min(Math.max(0, +s.clipStart || 0), dur ? most() : Infinity);
+
+      const listen = btn('▶ Listen', 'btn btn-soft btn-sm', () => (listening ? stop() : play()));
+      const tools = $('.cut-tools', box);
+      const nudge = (text, title, by) => {
+        const b = btn(text, 'tool', () => setFrom(from() + by, true));
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        tools.appendChild(b);
+      };
+      nudge('‹', 'One second earlier', -1);
+      nudge('›', 'One second later', 1);
+      tools.appendChild(listen);
+
+      function show() {
+        const L = len(), f = from();
+        box.classList.toggle('is-waiting', !dur);
+        const all = dur > 0 && dur <= L + .5;
+        $('.cut-short', box).hidden = !all;
+        $('.cut-short', box).textContent = all ? `This song is only ${Math.round(dur)} seconds long, so all of it plays.` : '';
+        strip.hidden = all;
+        range.max = String(most() || 1);
+        range.value = String(f);
+        range.disabled = !dur;
+        strip.style.setProperty('--w', dur ? Math.max(4, L / dur * 100).toFixed(2) + '%' : '20%');
+        $('.cut-time', box).textContent = !dur ? (slow ? 'Press ▶ Listen to open the song' : 'Opening the song…') : all ? 'The whole song' : `${mmss(f)} to ${mmss(f + L)}`;
+        seg.innerHTML = '';
+        CUTS.forEach(n => seg.appendChild(btn(n + 's', 'seg-btn' + (n === L ? ' is-on' : ''), () => {
+          s.clipLen = n;
+          if (dur) s.clipStart = Math.round(from());
+          changed();
+          show();
+          if (listening) play();
+        })));
+      }
+      function setFrom(v, again) {
+        s.clipStart = Math.round(Math.max(0, Math.min(v, most())));
+        changed();
+        show();
+        if (listening && again) play();
+      }
+      range.addEventListener('input', () => setFrom(+range.value, false));
+      range.addEventListener('change', () => { if (listening) play(); });
+
+      // it plays exactly what she will hear
+      function play() {
+        if (hush && hush !== stop) hush();
+        hush = stop;
+        listening = true;
+        listen.textContent = '■ Stop';
+        a.currentTime = from();
+        a.play().catch(() => { stop(); toast("Couldn't play that song.", 'err'); });
+      }
+      function stop() {
+        if (hush === stop) hush = null;
+        if (!listening) return;
+        listening = false;
+        listen.textContent = '▶ Listen';
+        head.style.opacity = '0';
+        a.pause();
+      }
+      a.addEventListener('timeupdate', () => {
+        if (!listening) return;
+        const t = a.currentTime;
+        head.style.left = (t / (dur || 1) * 100).toFixed(2) + '%';
+        head.style.opacity = '1';
+        if (t >= from() + len() - .05) stop();
+      });
+      a.addEventListener('pause', () => { if (listening && !a.seeking) stop(); });
+      a.addEventListener('loadedmetadata', () => { if (isFinite(a.duration)) { dur = a.duration; show(); } });
+      a.addEventListener('error', () => { $('.cut-time', box).textContent = "This song file can't be opened"; });
+      setTimeout(() => { if (!dur && !a.error) { slow = true; show(); } }, 5000);     // (iPhones may wait for a tap first)
+      show();
+      return box;
     }
 
     function choose(at) {
@@ -938,6 +1066,7 @@
             const s = data.songs[at];
             const wasBox = isBox(s);
             s.src = r.url;
+            delete s.clipStart;                 // a new song: choose its piece again
             if (wasBox || !s.title) {          // the music box's name doesn't fit a real song
               s.title = baseName(f.name) || 'Our song';
               if (wasBox) s.artist = '';

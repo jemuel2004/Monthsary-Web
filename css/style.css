@@ -493,6 +493,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   position: relative;
   width: min(80vw, 360px);
   margin: 30px 0 6px;
+  pointer-events: none;             /* only its padlock can be tapped (the paper sways in front of it in 3D) */
   transition: transform 1.25s cubic-bezier(.55, 0, .75, .2), opacity 1s ease .2s;
 }
 .envelope-wrap.is-drop { transform: translateY(60vh) rotate(-9deg) scale(.8); opacity: 0; }
@@ -612,37 +613,95 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .env-flap svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .envelope.is-open .env-flap { transform: rotateX(180deg); z-index: 1; }
 
-.env-seal {
+/* the chain around it, and the padlock (its keyhole sits right where the flap points) */
+.env-chain {
   position: absolute;
   z-index: 5;
+  left: 0;
+  right: 0;
+  top: 35.5%;
+  height: 15px;
+  pointer-events: none;
+}
+.env-chain i {
+  position: absolute;
+  top: 0;
+  width: 51%;
+  height: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='16' viewBox='0 0 34 16'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3d0'/%3E%3Cstop offset='.45' stop-color='%23e6bd72'/%3E%3Cstop offset='1' stop-color='%239a6a2c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none'%3E%3Crect x='3' y='3' width='19' height='10' rx='5' stroke='%236d3d12' stroke-opacity='.55' stroke-width='4.2'/%3E%3Crect x='3' y='3' width='19' height='10' rx='5' stroke='url(%23g)' stroke-width='3'/%3E%3C/g%3E%3Cg fill='url(%23g)' stroke='%236d3d12' stroke-opacity='.55' stroke-width='.7'%3E%3Crect x='18.5' y='5.9' width='19' height='4.2' rx='2.1'/%3E%3Crect x='-15.5' y='5.9' width='19' height='4.2' rx='2.1'/%3E%3C/g%3E%3C/svg%3E") 0 0 / auto 100% repeat-x;
+  filter: drop-shadow(0 3px 2px rgba(80, 10, 35, .32));
+  transition: transform 1s cubic-bezier(.5, 0, .85, .5), opacity .4s ease .45s;
+}
+.env-chain i:first-child { left: 0; transform-origin: 0 50%; transform: rotate(3deg); }
+.env-chain i:last-child { right: 0; transform-origin: 100% 50%; transform: rotate(-3deg); }
+.envelope.is-free .env-chain i:first-child { transform: translateY(46vh) rotate(64deg); opacity: 0; }
+.envelope.is-free .env-chain i:last-child { transform: translateY(46vh) rotate(-64deg); opacity: 0; }
+
+.env-lock {
+  position: absolute;
+  z-index: 6;
   left: 50%;
   top: 58%;
-  width: 23%;
+  width: 27%;
+  aspect-ratio: 120 / 150;
+  transform: translate(-50%, -60.7%);
+  transition: transform 1s cubic-bezier(.5, 0, .85, .5), opacity .4s ease .45s;
+}
+.env-lock.is-fallen { transform: translate(-50%, -60.7%) translateY(62vh) rotate(38deg); opacity: 0; }
+/* a warm glow that calls for the key */
+.env-lock::before {
+  content: "";
+  position: absolute;
+  left: -40%;
+  top: 0;
+  width: 180%;
   aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 150, .95), rgba(255, 178, 196, .5) 48%, rgba(255, 178, 196, 0));
+  opacity: 0;
+  transition: opacity .4s ease;
+  pointer-events: none;
+}
+.has-key .env-lock:not(.is-open)::before { animation: lockCall 1.5s ease-in-out .9s infinite alternate; }
+.env-lock.is-near::before { opacity: 1; animation: none !important; transform: scale(1.15); }
+@keyframes lockCall { from { opacity: .1; transform: scale(.86); } to { opacity: .85; transform: scale(1.08); } }
+.pl-hang {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 16%;
+  animation: lockSwing 4.5s ease-in-out infinite;
+}
+.env-lock.is-shaking .pl-hang { animation: lockRattle .55s ease, lockSwing 4.5s ease-in-out .55s infinite; }
+@keyframes lockRattle {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(-13deg); }
+  32% { transform: rotate(11deg); }
+  50% { transform: rotate(-8deg); }
+  68% { transform: rotate(6deg); }
+  85% { transform: rotate(-3deg); }
+}
+.pl-btn {
+  position: absolute;
+  inset: 0;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 4px 6px rgba(80, 10, 35, .35));
-  animation: sealPulse 2.4s ease-in-out infinite;
+  pointer-events: auto;
 }
-@keyframes sealPulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); }
-  50% { transform: translate(-50%, -50%) scale(1.07); }
-}
-.seal-half {
-  position: absolute;
-  inset: 0;
+.pl-svg {
+  display: block;
   width: 100%;
   height: 100%;
-  transition: transform .8s var(--ease-out), opacity .7s ease;
+  overflow: visible;
+  filter: drop-shadow(0 5px 6px rgba(80, 10, 35, .38));
+  transition: transform .35s var(--ease-back);
 }
-.seal-half--l { clip-path: polygon(0 0, 53% 0, 47% 20%, 56% 38%, 45% 57%, 54% 76%, 48% 100%, 0 100%); }
-.seal-half--r { clip-path: polygon(53% 0, 100% 0, 100% 100%, 48% 100%, 54% 76%, 45% 57%, 56% 38%, 47% 20%); }
-.envelope.is-open .env-seal { animation: none; pointer-events: none; }
-.envelope.is-open .seal-half--l { transform: translate(-36%, 60%) rotate(-40deg); opacity: 0; }
-.envelope.is-open .seal-half--r { transform: translate(36%, 66%) rotate(34deg); opacity: 0; }
+.env-lock.is-near .pl-svg { transform: scale(1.07); }
+.pl-shackle { transform-origin: 38px 78px; transition: transform .45s var(--ease-back); }
+.env-lock.is-open .pl-shackle { transform: translateY(-13px) rotate(-17deg); }
+.pl-hole { position: absolute; left: 50%; top: 60.7%; width: 0; height: 0; }
+.envelope.is-still, .envelope.is-still .pl-hang { animation-play-state: paused; }
 
 .env-question {
   margin: 10px 0 18px;
@@ -652,25 +711,135 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   color: var(--wine);
 }
 .env-actions {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 16px;
   min-height: 64px;
 }
+/* "No" flutters around the whole time (js moves it), and it can never be caught.
+   It stays behind "Yes", and in front of everything else. */
+.env-actions .btn-yes { z-index: 2; }
 .btn-no.is-runaway {
-  position: fixed;
-  z-index: 55;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   margin: 0;
-  transition: left .5s var(--ease-back), top .5s var(--ease-back), transform .3s ease, opacity .35s ease;
+  touch-action: none;
+  transition: opacity .2s ease;
+  will-change: translate, rotate;
 }
-.btn-no.is-yes {
-  color: #fff;
-  border-color: transparent;
-  background: linear-gradient(135deg, #ff9bb5 0%, #ef6690 45%, #c93666 100%);
+
+/* ---------- her key: it falls to her, and she drags it to the padlock ---------- */
+.scene-envelope { --kw: clamp(40px, 11.6vw, 52px); }
+.env-key {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  width: var(--kw);
+  aspect-ratio: 60 / 136;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  will-change: translate;
 }
+.env-key::before { content: ""; position: absolute; inset: -12px -26px; }      /* easier to grab with a thumb */
+.env-key.is-held { cursor: grabbing; }
+.key-drop, .key-float { display: block; position: relative; width: 100%; height: 100%; }
+.key-drop::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 250%;
+  aspect-ratio: 1;
+  margin: -125% 0 0 -125%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 236, 178, .95), rgba(255, 200, 214, .4) 50%, rgba(255, 200, 214, 0));
+  animation: keyGlow 1.4s ease-in-out infinite alternate;
+}
+@keyframes keyGlow { from { opacity: .35; transform: scale(.85); } to { opacity: .95; transform: scale(1.05); } }
+.key-float {
+  transform-origin: 50% 80%;
+  animation: keyFloat 2.4s ease-in-out infinite;
+  transition: transform .26s cubic-bezier(.4, 0, .6, 1);
+}
+@keyframes keyFloat {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-7px) rotate(4deg); }
+}
+.env-key.is-held .key-float { animation: none; transform: scale(1.12); }
+.key-art { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 7px rgba(80, 10, 35, .4)); pointer-events: none; }
+.key-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: var(--kw);
+  height: auto;
+  aspect-ratio: 60 / 136;
+  opacity: 0;
+  pointer-events: none;
+}
+/* in the keyhole: its tip sits in the hole, and what goes in no longer shows */
+.env-key.is-in {
+  left: 50%;
+  top: 60.7%;
+  z-index: 1;
+  width: 44%;
+  translate: -50% -3%;
+  transform-origin: 50% 3%;
+  pointer-events: none;
+  transition: rotate .42s cubic-bezier(.5, 0, .3, 1.35);
+}
+.env-key.is-in .key-drop { clip-path: inset(3% -80% -80% -80%); }
+.env-key.is-in .key-drop::before { display: none; }
+.env-key.is-in .key-float { animation: none; }
+.env-key.is-pushed .key-float { transform: translateY(-31%); }
+.env-key.is-turned { rotate: 90deg; }
+
+.env-hint {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: max-content;
+  max-width: min(88vw, 480px);
+  margin: 0;
+  translate: -50% 0;
+  font-family: var(--f-hand);
+  font-size: clamp(1.4rem, 5.6vw, 1.7rem);
+  line-height: 1.15;
+  color: var(--rose-deep);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .6s ease .4s;
+}
+.has-key .env-hint { opacity: 1; }
+.env-hint.is-pulse { animation: hintPulse .7s ease; }
+@keyframes hintPulse { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.09); } }
+.has-key .btn-yes {
+  opacity: 0;
+  scale: .6 !important;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .3s ease, scale .35s ease, visibility 0s linear .35s;
+}
+.env-question.is-new { animation: msgIn .7s var(--ease-out); }
+
 .env-tease {
-  min-height: 1.6em;
+  min-height: 2.4em;                /* room for two lines, so nothing jumps when it speaks */
+  text-wrap: balance;
   margin: 18px 0 0;
   font-family: var(--f-hand);
   font-size: 1.4rem;
@@ -678,6 +847,25 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   color: var(--rose-deep);
 }
 .env-tease.is-shown { animation: msgIn .45s var(--ease-out); }
+
+/* a phone held sideways: everything is smaller, so the padlock and her key fit together */
+@media (max-height: 500px) {
+  .scene-envelope { --kw: 34px; padding-top: 12px; padding-bottom: 12px; }
+  .env-title { font-size: 2.5rem; }
+  .envelope-wrap { width: min(80vw, 56vh); margin: 10px 0 0; }
+  .env-shadow { height: 12px; margin-top: 8px; }
+  .env-question { margin: 6px 0 8px; font-size: 1.3rem; }
+  .env-actions { min-height: 50px; }
+  .env-actions .btn { padding: .65em 1.7em; }
+  .env-tease { min-height: 1.2em; margin: 6px 0 0; font-size: 1.2rem; }
+  .env-hint { font-size: 1.35rem; }
+}
+@media (max-height: 350px) {
+  .scene-envelope .eyebrow { display: none; }
+  .env-title { font-size: 2.1rem; }
+  .envelope-wrap { width: min(80vw, 50vh); margin-top: 6px; }
+  .env-question { margin: 2px 0 6px; font-size: 1.2rem; }
+}
 .scene-envelope.is-opening .env-stage > .eyebrow,
 .scene-envelope.is-opening .env-title {
   opacity: 0;
@@ -897,7 +1085,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 @property --a { syntax: "<number>"; inherits: false; initial-value: 0; }
 /* the children that read a scroll value from their parent */
 .split, .split .wd, .split .wd-i { --in: inherit; }
-.hero-bg, .blob, .bouquet, .hero-content, .hero-title, .ht-happy, .ht-month, .ht-month .sw, .ht-month .ch { --hx: inherit; }
+.hero-bg, .blob, .bouquet, .hang, .hero-content, .hero-title, .ht-happy, .ht-month, .ht-month .sw, .ht-month .ch { --hx: inherit; }
 .letter-seal { --st: inherit; }
 /* (the photo heart's tiles and glow get --a straight from js, because the heart itself
    beats: an "inherit" there would restyle every cell of its grid on every beat; and the
@@ -907,7 +1095,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 /* things that grow, shrink and tilt with her scroll: the phone draws them once and then
    only moves the finished picture, instead of redrawing them at every new size */
 html:not(.rm) :is(.fx3d, .fx-side, .ht-happy, .bouquet, .letter, .ph-tile) { will-change: transform; }
-html:not(.rm) .hero-content { will-change: transform, opacity; }
+html:not(.rm) :is(.hero-content, .hang) { will-change: transform, opacity; }
 html:not(.rm) .fx3d {
   opacity: calc(var(--in) * (1 - var(--out)));
   transform:
@@ -977,6 +1165,7 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   position: relative;
   z-index: 3;
   max-width: 980px;
+  pointer-events: none;               /* so the photos hanging beside the words can be tapped */
   translate: 0 calc(var(--hx) * 34vh);
   opacity: calc(1 - var(--hx) * 1.1);
 }
@@ -1096,6 +1285,73 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   0%, 100% { transform: translateY(-3px) rotate(45deg); opacity: .5; }
   50% { transform: translateY(5px) rotate(45deg); opacity: 1; }
 }
+
+/* little photos hanging on strings (js finds them a place where they never cover the words) */
+.hang {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  translate: 0 calc(var(--hx) * -30vh);
+  opacity: calc(1 - var(--hx) * 1.15);
+}
+.hang-item { position: absolute; top: 0; width: 0; height: 0; }
+.main:not(.is-entered) .hang-item { opacity: 0; }
+.main.is-entered .hang-item { animation: hangDrop 1.3s cubic-bezier(.3, 1.3, .5, 1) calc(1.5s + var(--i) * .13s) backwards; }
+@keyframes hangDrop { from { transform: translateY(calc((var(--len) + var(--cw) * 1.3 + 40) * -1px)); } }
+.hang-sway { position: absolute; left: 0; top: -30px; width: 0; height: 0; transform-origin: 0 0; }
+.main.is-entered .hang-sway { animation: hangSway var(--dur) ease-in-out var(--delay) infinite alternate; }
+@keyframes hangSway { from { transform: rotate(calc(var(--sw) * -1)); } to { transform: rotate(var(--sw)); } }
+.hang-string {
+  position: absolute;
+  left: -.6px;
+  top: 0;
+  width: 1.2px;
+  height: calc(var(--len) * 1px + 32px);
+  background: #c09a8b;
+}
+.hang-card {
+  position: absolute;
+  left: calc(var(--cw) * -.5px);
+  top: calc(var(--len) * 1px + 30px);
+  width: calc(var(--cw) * 1px);
+  padding: calc(var(--cw) * .06px) calc(var(--cw) * .06px) calc(var(--cw) * .2px);
+  border: 0;
+  border-radius: 3px;
+  background: #fffdf8;
+  box-shadow: 0 12px 20px -10px rgba(74, 21, 56, .45), 0 1px 4px rgba(74, 21, 56, .16);
+  rotate: var(--rot);
+  transform-origin: 50% 0;
+  cursor: zoom-in;
+  pointer-events: auto;
+  transition: scale .4s var(--ease-back);
+}
+.hang-card::before {                       /* the little clip */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(var(--cw) * -.09px);
+  z-index: 1;
+  width: calc(var(--cw) * .085px);
+  height: calc(var(--cw) * .22px);
+  margin-left: calc(var(--cw) * -.0425px);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #c99a6e, #e5c49e 45%, #b98757);
+  box-shadow: 0 1px 2px rgba(60, 30, 20, .3);
+}
+.hang-card::after { content: ""; position: absolute; inset: -8px; }        /* easier to tap */
+.hang-photo { display: block; aspect-ratio: 1; overflow: hidden; background: #fbdfe7; }
+.hang-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+.hang-heart {
+  position: absolute;
+  left: calc(var(--cw) * -.5px);
+  top: calc(var(--len) * 1px + 28px);
+  width: calc(var(--cw) * 1px);
+  color: var(--c);
+  filter: drop-shadow(0 3px 4px rgba(109, 26, 60, .25));
+}
+.hang-heart svg { display: block; width: 100%; height: auto; fill: currentColor; }
+@media (hover: hover) { .hang-card:hover { scale: 1.12; } }
 
 /* bouquets (drawn by js) */
 .bouquet {
@@ -1350,8 +1606,43 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   border: 1px solid rgba(255, 255, 255, .95);
   box-shadow: 0 24px 46px -28px rgba(109, 26, 60, .5);
 }
-.tl-photo { aspect-ratio: 16 / 10; overflow: hidden; background: #3b2530; }
-.tl-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+/* the whole photo shows, never cut off (a soft copy of it fills the sides of a tall one),
+   and a tap opens it big */
+.tl-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ar, 1.5);
+  max-height: min(70vh, 560px);
+  max-height: min(70svh, 560px);
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ffe3ea, #f6c3d1);
+  cursor: zoom-in;
+}
+.tl-soft { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; object-fit: cover; opacity: .6; }
+.tl-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .7s var(--ease-out); }
+.tl-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .88);
+  color: var(--rose-deep);
+  box-shadow: 0 6px 16px -6px rgba(109, 26, 60, .7);
+  transition: transform .35s var(--ease-back);
+}
+.tl-zoom svg { display: block; width: 23px; height: 23px; }
+.tl-photo:focus-visible { outline-offset: -5px; }
+@media (hover: hover) {
+  .tl-photo:hover img { transform: scale(1.025); }
+  .tl-photo:hover .tl-zoom { transform: scale(1.15); }
+}
 .tl-body { padding: 16px 22px 22px; }
 .tl-date { margin: 0 0 .2rem; font-size: .72rem; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--rose-deep); }
 .tl-title { margin: 0; font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.15; color: var(--wine); }
@@ -1761,7 +2052,7 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   position: relative;
   margin: 0;
   padding: 12px 12px 0;
-  max-width: min(92vw, 760px);
+  max-width: min(94vw, 1100px);
   border-radius: 4px;
   background: #fffdf8;
   box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .6);
@@ -1776,7 +2067,7 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   min-width: 120px;
   min-height: 120px;
   max-width: 100%;
-  max-height: min(66vh, 640px);
+  max-height: calc(100vh - 152px);          /* the whole photo, as big as the screen allows */
   margin: 0 auto;
   object-fit: contain;
   background: #2a1a22;
@@ -1825,7 +2116,9 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   .lb-prev, .lb-next { top: auto; bottom: calc(22px + var(--safe-b)); margin: 0; }
   .lb-prev { left: calc(50% - 64px); }
   .lb-next { right: calc(50% - 64px); }
+  .lb-img { max-height: calc(100vh - 250px); max-height: calc(100svh - 238px); }
 }
+.is-single :is(.lb-prev, .lb-next, .lb-count) { display: none; }
 
 /* ---------- our songs ---------- */
 .music { overflow: hidden; padding-left: 0; padding-right: 0; }
@@ -1860,8 +2153,9 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   cursor: grab;
 }
 .cf-stage.is-dragging { cursor: grabbing; }
-.cf-track { position: absolute; inset: 0; transform-style: preserve-3d; }
+.cf-track { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }     /* (it would lie in front of the covers at the sides) */
 .cf-item {
+  pointer-events: auto;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -2742,7 +3036,7 @@ body.is-playing .mini-btn::after { animation: ring 2.2s ease-out infinite; }
 /* Every endless animation costs the phone a little work on every frame, even far off screen,
    so the little loops in a part she isn't looking at stop, and start again (unseen) just
    before she scrolls back to them. The shimmering titles only pause, so they keep their place. */
-.is-offscreen :is(.blob, .bouquet, .hero-heart svg, .scroll-cue i, .next-heart, .tl-dot svg, .vb-wave i,
+.is-offscreen :is(.blob, .bouquet, .hang-sway, .hero-heart svg, .scroll-cue i, .next-heart, .tl-dot svg, .vb-wave i,
   .fly-hint, .bulb, .polaroid, .cf-disc, .viz i, .r-front-heart, .cake-glow, .flame, .photo-heart),
 .is-offscreen .btn-yes::after, .is-offscreen .btn-kiss::after {
   animation: none !important;
@@ -2763,7 +3057,8 @@ body.is-playing .mini-btn::after { animation: ring 2.2s ease-out infinite; }
 
 /* ---------- gentle mode for people who prefer less motion ---------- */
 html.rm .envelope, html.rm .env-shadow, html.rm .bouquet, html.rm .blob, html.rm .polaroid, html.rm .lock-icon,
-html.rm .hero-heart svg, html.rm .scroll-cue i, html.rm .btn-yes::after, html.rm .bulb, html.rm .env-seal,
+html.rm .hero-heart svg, html.rm .scroll-cue i, html.rm .btn-yes::after, html.rm .bulb, html.rm .pl-hang, html.rm .env-lock::before,
+html.rm .key-float, html.rm .key-drop::before, html.rm .hang-item, html.rm .hang-sway,
 html.rm .btn-kiss::after, html.rm .photo-heart.is-beating, html.rm .fly-hint, html.rm .cake-glow, html.rm .r-front-heart {
   animation: none !important;
 }
@@ -2772,7 +3067,8 @@ html.rm .ht-month .ch-i, html.rm .uf-month .ch-i { opacity: 1; animation: none !
 html.rm .ht-happy { -webkit-mask: none; mask: none; animation: none !important; }
 html.rm .hero-content { translate: none; opacity: 1; }
 html.rm .bouquet { translate: none; rotate: none; }
+html.rm .hang { translate: none; }
 html.rm .polaroid { rotate: none; }
 @media (prefers-reduced-motion: reduce) {
-  .lock-card, .envelope, .env-shadow, .lock-icon, .env-seal, .btn-yes::after { animation: none !important; }
+  .lock-card, .envelope, .env-shadow, .lock-icon, .pl-hang, .btn-yes::after { animation: none !important; }
 }

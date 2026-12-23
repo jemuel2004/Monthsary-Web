@@ -34,6 +34,9 @@ window.LOVE_CONFIG = {
     line: "Every love story is beautiful, but ours is my favorite.",
     scrollHint: "scroll slowly, my love"
   },
+  /* 🎀 Little photos hanging on strings around that greeting (up to 8, a phone shows about 5).
+        They only show there. Empty = nothing hangs there. The easy way is your admin page. */
+  heroPhotos: [],
 
   together: { title: "Together for" },
 
@@ -74,6 +77,7 @@ window.LOVE_CONFIG = {
   },
 
   /* 📸 Your photos. Each place on the site has its OWN photos, so no photo repeats:
+        heroPhotos   = the little ones hanging around "Happy Monthsary" (see above)
         photos       = the 3D photo walk ("Our Little Moments")
         wallPhotos   = the photo wall on fairy lights ("All of Us")
         heartPhotos  = the heart made of photos at the end (46 spots, each photo used once)
@@ -103,7 +107,12 @@ window.LOVE_CONFIG = {
         1. Put your .mp3 files inside the "songs" folder.
         2. Write each song below: title, artist, file name, a photo of you two for its
            cover, and a little note for her.
-        • The FIRST song in the list starts playing when she opens the envelope.
+        • Write  opening: true  in ONE song: that song plays when she opens the envelope,
+          from the beginning to the end. (Without it, the first song that has a file plays.)
+        • In "The Soundtrack of Us" each song plays only a piece, 30 seconds at most:
+          clipStart = where the piece starts, in seconds (0 = the beginning)
+          clipLen   = how long it is, in seconds (30 or less)
+          On your admin page you can listen and choose the piece there.
         • To change the order, just move the lines up or down.
         • "musicbox" is a tiny built-in music-box lullaby (no file needed).
           Delete that line if you only want your own songs.
@@ -177,6 +186,10 @@ window.LOVE_CONFIG = {
   envelope: {
     eyebrow: "special delivery for",
     question: "Do you want to open it?",
+    locked: "It's locked 🔒 Say yes and I'll give you the key",     // when she taps the padlock first
+    keyTitle: "This key is yours, my love",                       // after she says yes
+    keyHint: "hold it and drag it to the padlock ♡",
+    // "No" keeps moving forever and never becomes a yes: it says these one after another
     noTexts: [
       "No 🙈",
       "Are you sure? 🥺",
@@ -184,8 +197,7 @@ window.LOVE_CONFIG = {
       "Think again! 💭",
       "Pretty please? 🥹",
       "You're breaking my heart 💔",
-      "I'm gonna cry… 😭",
-      "Okay fine… YES 💖"
+      "I'm gonna cry… 😭"
     ],
     teases: [
       "Hmm? I think your finger slipped 😳",
@@ -211,7 +223,9 @@ window.LOVE_CONFIG = {
     unlock: "built-in",     // right code
     heartbeat: "built-in",  // the glowing heart beating
     boing: "built-in",      // the "No" button running away
-    envelope: "built-in",   // the seal cracking and the envelope opening
+    key: "built-in",        // the key falling to her
+    padlock: "built-in",    // the padlock opening
+    envelope: "built-in",   // the envelope opening
     unfold: "built-in",     // the letter unfolding
     sparkle: "built-in",    // "Happy Monthsary" appearing
     whoosh: "built-in",     // moving to a new chapter

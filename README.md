@@ -2,14 +2,14 @@
 
 A little website for her.
 
-**What she sees:** the code lock → a glowing heart that opens into the envelope → the letter unfolds and says **Happy Monthsary** → then, as she scrolls: the "together for" clock and the countdown to your next monthsary, your story, the love letter, a 3D walk through your photos, your songs, the reasons cards, a cake to make a wish on, and a heart made of your photos with fireworks at the end. Every scroll effect also plays backwards when she scrolls up.
+**What she sees:** the code lock → a glowing heart that opens into the envelope → she says yes, a key falls to her, and she drags it to the padlock (the "No" button never stops running away) → the letter unfolds and says **Happy Monthsary**, with little photos hanging around it → then, as she scrolls: the "together for" clock and the countdown to your next monthsary, your story, the love letter, a 3D walk through your photos, your songs, the reasons cards, a cake to make a wish on, and a heart made of your photos with fireworks at the end. Every scroll effect also plays backwards when she scrolls up.
 
 ## Your admin page
 
 Everything she sees is set on the admin page, at your link followed by `/admin` (for example `monthsary-web.your-name.workers.dev/admin`). You never have to edit the code:
 
-- **Photos**: the 3D photo walk, the photo wall and the heart at the end each have their own photos, so no photo repeats from one place to another. Each moment of your story and each song can have its own photo too. Pick them from your phone or laptop: they're made smaller automatically, so they load fast on her phone. Add a caption to each one, and choose which part of the photo stays in view. Put a photo in the wrong place? Use **Move to…** under it. A place with no photos is skipped, and the heart's empty spots stay pink.
-- **Songs**: upload mp3 or m4a files (25 MB at most each), add a cover photo, and add a note or a lyric. The first song starts when she taps "Yes".
+- **Photos**: the little photos hanging around "Happy Monthsary", the 3D photo walk, the photo wall and the heart at the end each have their own photos, so no photo repeats from one place to another. Each moment of your story and each song can have its own photo too. In your story the whole photo shows, and a tap opens it big. Pick them from your phone or laptop: they're made smaller automatically, so they load fast on her phone. Add a caption to each one, and choose which part of the photo stays in view. Put a photo in the wrong place? Use **Move to…** under it. A place with no photos is skipped, and the heart's empty spots stay pink.
+- **Songs**: upload mp3 or m4a files (25 MB at most each), add a cover photo, and add a note or a lyric. Choose the song that plays when the envelope opens: that one plays in full. In "The Soundtrack of Us", each song plays only a piece, 30 seconds at most, and you choose which piece by sliding the pink window over the song.
 - **Words**: your names and your date, the greeting, your story, the love letter (and a recording of your voice reading it), the reasons, the cake, the ending, and the small texts on the lock and the envelope.
 - **Sound effects**, and your **codes**.
 
