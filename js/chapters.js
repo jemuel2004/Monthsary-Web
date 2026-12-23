@@ -8,7 +8,7 @@ window.Love.later(() => {
   const L = window.Love;
   const { CFG, $, $$, rand, pick, clamp, esc, pad, shuffle, txt, sfx, DPR, REDUCED, small, FINE,
     yourName, HEART_SVG, PINKS, titleParts, fmtDate, parseDate, START, monthsaries,
-    splitWords, splitChars, burst, toast, Flora, PHOTOS, placeholder, placeholderFor, smartImg, photoImg,
+    splitWords, splitChars, burst, toast, Flora, PHOTOS, WALL, HEART, placeholder, placeholderFor, smartImg, photoImg,
     resolveImg, Fireworks, Confetti, Scroll } = L;
 
   /* ------------------------------------------------------------------ */
@@ -298,7 +298,13 @@ window.Love.later(() => {
 
     function build() {
       n = PHOTOS.length;
-      if (!n) { sec.hidden = true; return; }
+      if (!n) {
+        // no photos for the 3D walk: skip it (and the whole photo chapter if the wall is empty too)
+        fly.hidden = true;
+        sec.classList.add('no-walk');
+        if (!WALL.length) sec.hidden = true;
+        return;
+      }
       if (REDUCED) { fly.classList.add('is-static'); return; }
       fly.style.setProperty('--fly-n', n);
       PHOTOS.forEach((ph, i) => {
@@ -309,7 +315,7 @@ window.Love.later(() => {
         el.tabIndex = -1;
         el.innerHTML = `<span class="fly-photo"></span><span class="fly-cap">${esc(ph.caption || '')}</span>`;
         $('.fly-photo', el).appendChild(photoImg(i, false));
-        el.addEventListener('click', () => Lightbox.open(i));
+        el.addEventListener('click', () => Lightbox.open(PHOTOS, i));
         world.appendChild(el);
         cards.push({ el, z: -(i + 1) * GAP, side: i % 2 ? 1 : -1, fx: rand(.8, 1.1), fy: rand(-1, 1), r: rand(-7, 7), op: -1, near: null });
       });
@@ -435,7 +441,7 @@ window.Love.later(() => {
   })();
 
   /* ------------------------------------------------------------------ */
-  /*  every photo, hanging on fairy lights                               */
+  /*  the photo wall: its own photos, hanging on fairy lights            */
   /* ------------------------------------------------------------------ */
   const Gallery = (() => {
     const root = $('#stringGallery');
@@ -445,7 +451,7 @@ window.Love.later(() => {
     let lastW = 0, io = null, polas = [];
 
     function build() {
-      if (!PHOTOS.length) return;
+      if (!WALL.length) return;
       const W = Math.round(root.clientWidth);
       if (!W || W === lastW) return;
       lastW = W;
@@ -465,7 +471,7 @@ window.Love.later(() => {
       }), { threshold: .35 });
 
       root.innerHTML = '';
-      for (let r = 0; r * per < PHOTOS.length; r++) {
+      for (let r = 0; r * per < WALL.length; r++) {
         const row = document.createElement('div');
         row.className = 'string-row';
         row.style.height = Math.round(14 + sag + cardH + 56) + 'px';
@@ -481,7 +487,7 @@ window.Love.later(() => {
           row.appendChild(bulb);
         }
         const ids = [];
-        for (let k = r * per; k < Math.min(PHOTOS.length, r * per + per); k++) ids.push(k);
+        for (let k = r * per; k < Math.min(WALL.length, r * per + per); k++) ids.push(k);
         ids.forEach((i, k) => {
           const x = W / 2 + (k - (ids.length - 1) / 2) * slot;
           const y = yAt(x);
@@ -490,9 +496,9 @@ window.Love.later(() => {
           p.dataset.i = i;
           p.dataset.k = k;
           p.style.cssText = `left:${(x - pw / 2).toFixed(1)}px;top:${(y + 2).toFixed(1)}px;width:${pw}px;--rot:${rand(-5, 5).toFixed(1)}deg;--dur:${rand(3.6, 5.6).toFixed(2)}s;--delay:${(-rand(0, 4)).toFixed(2)}s;--wk:${rand(.7, 1.3).toFixed(2)}`;
-          p.innerHTML = `<span class="pin-clip" aria-hidden="true"></span><button class="polaroid-card" type="button" aria-label="${esc(PHOTOS[i].caption || 'Open photo')}"><span class="polaroid-photo"></span><span class="polaroid-cap">${esc(PHOTOS[i].caption || '')}</span></button>`;
-          $('.polaroid-photo', p).appendChild(photoImg(i, undefined, true));
-          $('.polaroid-card', p).addEventListener('click', () => Lightbox.open(i));
+          p.innerHTML = `<span class="pin-clip" aria-hidden="true"></span><button class="polaroid-card" type="button" aria-label="${esc(WALL[i].caption || 'Open photo')}"><span class="polaroid-photo"></span><span class="polaroid-cap">${esc(WALL[i].caption || '')}</span></button>`;
+          $('.polaroid-photo', p).appendChild(photoImg(i, undefined, true, WALL));
+          $('.polaroid-card', p).addEventListener('click', () => Lightbox.open(WALL, i));
           row.appendChild(p);
           if (!developed.has(i)) io.observe(p);
         });
@@ -502,6 +508,11 @@ window.Love.later(() => {
     }
 
     function init() {
+      if (!WALL.length) {                                     // no photos for the wall: skip it
+        wall.hidden = true;
+        $('#memories').classList.add('no-wall');
+        return;
+      }
       build();
       if (window.ResizeObserver) {
         let raf = 0;
@@ -515,7 +526,7 @@ window.Love.later(() => {
     // the photos sway in the wind of her scrolling (the wind goes straight onto each photo,
     // so the lights and strings around them don't have to restyle on every frame)
     function start() {
-      if (!PHOTOS.length || REDUCED) return;
+      if (!WALL.length || REDUCED) return;
       let vis = false, wind = 0, shown = '';
       new IntersectionObserver(es => es.forEach(e => (vis = e.isIntersecting))).observe(wall);
       Scroll.onFrame((dt, vel) => {
@@ -540,18 +551,19 @@ window.Love.later(() => {
     const cap = $('#lbCap');
     const count = $('#lbCount');
     const frame = $('#lbFrame');
-    let i = 0, isOpen = false, sx = 0, sy = 0, swiped = false, lastFocus = null, hideT = 0;
+    // the photos of the place she opened it from (the 3D walk, the wall or the heart)
+    let list = PHOTOS, i = 0, isOpen = false, sx = 0, sy = 0, swiped = false, lastFocus = null, hideT = 0;
     img.draggable = false;
 
     function show(k, dir) {
-      if (!PHOTOS.length) return;
-      i = ((k % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
-      const p = PHOTOS[i];
-      const at = i;
-      resolveImg(p.src).then(u => { if (i === at) img.src = u || placeholder(at); });
+      if (!list.length) return;
+      i = ((k % list.length) + list.length) % list.length;
+      const p = list[i];
+      const at = i, from = list;
+      resolveImg(p.src).then(u => { if (i === at && list === from) img.src = u || placeholder(at, from); });
       img.alt = p.caption || 'us';
       cap.textContent = p.caption || '';
-      count.textContent = `${i + 1} / ${PHOTOS.length}`;
+      count.textContent = `${i + 1} / ${list.length}`;
       if (dir) {
         sfx('photo');
         if (!REDUCED) {
@@ -562,8 +574,9 @@ window.Love.later(() => {
         }
       }
     }
-    function open(k) {
-      if (!PHOTOS.length) return;
+    function open(from, k) {
+      if (!from || !from.length) return;
+      list = from;
       clearTimeout(hideT);
       lastFocus = document.activeElement;
       img.removeAttribute('src');
@@ -987,26 +1000,25 @@ window.Love.later(() => {
       '000111000',
       '000010000'
     ];
-    function photoOrder(count) {
-      const out = [];
-      const N = PHOTOS.length;
-      while (out.length < count) {
-        const perm = shuffle([...Array(N).keys()]);
-        if (N > 1 && out.length && perm[0] === out[out.length - 1]) perm.push(perm.shift());
-        out.push(...perm);
-      }
-      return out;
+    // The heart has its own photos, and each one is used once: they're spread evenly over
+    // the heart, in a new order each time, and every other spot stays pink.
+    function photoSpots(tiles) {
+      const n = Math.min(HEART.length, tiles);
+      const at = new Array(tiles).fill(-1);
+      const which = shuffle([...Array(n).keys()]);
+      for (let k = 0; k < n; k++) at[Math.floor((k + .5) * tiles / n)] = which[k];
+      return at;
     }
     function build() {
       const tiles = MASK.join('').split('').filter(c => c === '1').length;
-      const order = PHOTOS.length ? photoOrder(tiles) : [];
+      const spots = photoSpots(tiles);
       const spreadX = Math.min(420, innerWidth * .55);
       let k = 0, out = '<span class="ph-glow" aria-hidden="true"></span>';
       MASK.forEach((row, r) => row.split('').forEach((c, col) => {
         if (c !== '1') { out += '<span class="ph-gap"></span>'; return; }
-        const i = PHOTOS.length ? order[k] : -1;
+        const i = spots[k];
         const d = clamp(r / 7 * .22 + Math.abs(col - 4) / 4 * .12 + rand(0, .16), 0, .5);
-        out += `<button class="ph-tile" type="button" data-i="${i}" aria-label="Open photo" style="` +
+        out += `<button class="ph-tile" type="button" data-i="${i}" aria-label="${i >= 0 ? esc(HEART[i].caption || 'Open photo') : ''}" style="` +
           `--x:${(rand(-1, 1) * spreadX).toFixed(0)}px;--y:${(rand(-1, 1) * 280 + 140).toFixed(0)}px;` +
           `--z:${rand(200, 650).toFixed(0)}px;--r:${rand(-170, 170).toFixed(0)}deg;--d:${d.toFixed(3)}"></button>`;
         k++;
@@ -1014,12 +1026,12 @@ window.Love.later(() => {
       heartEl.innerHTML = out;
       $$('.ph-tile', heartEl).forEach(t => {
         const i = +t.dataset.i;
-        if (i >= 0) t.appendChild(photoImg(i, undefined, true));
-        else { t.style.background = pick(PINKS); t.tabIndex = -1; }
+        if (i >= 0) t.appendChild(photoImg(i, undefined, true, HEART));
+        else { t.style.background = pick(PINKS); t.tabIndex = -1; t.setAttribute('aria-hidden', 'true'); }
       });
       heartEl.addEventListener('click', e => {
         const t = e.target.closest('.ph-tile');
-        if (t && +t.dataset.i >= 0) Lightbox.open(+t.dataset.i);
+        if (t && +t.dataset.i >= 0) Lightbox.open(HEART, +t.dataset.i);
       });
 
       $('#closingTitle').textContent = txt('finale.closingTitle', 'Happy Monthsary');

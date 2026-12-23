@@ -6,7 +6,7 @@
 window.Love.later(() => {
   'use strict';
   const L = window.Love;
-  const { CFG, $, $$, rand, pick, clamp, esc, fmtTime, REDUCED, small, herName, PHOTOS,
+  const { CFG, $, $$, rand, pick, clamp, esc, fmtTime, REDUCED, small, herName,
     placeholderFor, smartImg, resolveImg, thumbOf, cssUrl, toast, sfx } = L;
 
   /* ------------------------------------------------------------------ */
@@ -55,7 +55,7 @@ window.Love.later(() => {
   })();
 
   /* ------------------------------------------------------------------ */
-  /*  our songs: album covers made from our photos                       */
+  /*  our songs, each with its own cover photo                           */
   /* ------------------------------------------------------------------ */
   const Player = (() => {
     const audio = $('#audio');
@@ -64,7 +64,8 @@ window.Love.later(() => {
     const status = TRACKS.map(() => 'unknown');
     const durs = TRACKS.map(() => 0);
     const isBox = t => /^(musicbox|built-?in)$/i.test(String(t.src).trim());
-    const covers = TRACKS.map((t, i) => thumbOf(String(t.cover || '').trim() || (PHOTOS.length ? PHOTOS[i % PHOTOS.length].src : '')));
+    // the cover added for that song (its small size when there is one); no cover = a pink one
+    const covers = TRACKS.map(t => String(t.coverThumb || '').trim() || thumbOf(String(t.cover || '').trim()));
     const coverUrl = [];
     const ui = {
       title: $('#trackTitle'), artist: $('#trackArtist'), note: $('#trackNote'), lyric: $('#trackLyric'),

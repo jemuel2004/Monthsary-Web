@@ -274,23 +274,32 @@ select.f-input { padding-right: 30px; }
 .ph-busy-txt { color: #fff; font-size: .85rem; text-align: center; word-break: break-all; }
 .ph-card.is-busy .progress { position: absolute; left: 12px; right: 12px; bottom: 12px; }
 
-/* pick one of your photos */
-.pick-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
-.pick {
+.photos { margin-bottom: 18px; }
+/* send a photo to another place on her site */
+.ph-move { width: 100%; padding: 6px 8px; font-size: 14px; border-radius: 10px; color: var(--accent-2); }
+
+/* one photo of its own (a moment of your story, a song's cover) */
+.one-photo { display: flex; align-items: center; gap: 12px; }
+.one-pic {
+  position: relative;
   flex-shrink: 0;
-  width: 58px; height: 58px;
+  width: 84px; height: 84px;
   padding: 0;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: 12px;
-  background: var(--soft);
   overflow: hidden;
+  background: linear-gradient(135deg, #ffd6e0, #f7a1b8);
+  color: #fff;
+  font: 600 2rem/1 var(--f-ui);
   cursor: pointer;
-  color: var(--accent-2);
-  font: 600 .8rem/1 var(--f-ui);
+  display: grid; place-items: center;
 }
-.pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pick.is-on { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(224, 87, 127, .2); }
-.pick-none { width: auto; padding: 0 12px; }
+.one-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.one-pic.is-empty { background: rgba(255, 255, 255, .6); border: 2px dashed #f0b3c6; color: var(--accent-2); }
+.one-pic.is-missing::after { content: 'missing'; position: absolute; inset: 0; display: grid; place-items: center; font: italic .9rem/1 var(--f-serif); }
+.one-pic .ph-sample { left: 4px; right: 4px; bottom: 4px; padding: 2px 4px; font-size: .7rem; }
+.one-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.one-busy { flex: 1 1 100%; }
 
 /* ---------- songs ---------- */
 .song-file { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; font-size: .92rem; }
@@ -318,8 +327,8 @@ select.f-input { padding-right: 30px; }
 .progress { position: relative; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px #f2c6d4; overflow: hidden; }
 .progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, #f48fb1, var(--accent-2)); transition: width .2s ease; }
 .progress span { display: block; margin-top: 12px; font-size: .85rem; color: var(--muted); }
-.audio-box .progress { height: auto; min-height: 8px; padding-top: 8px; background: none; box-shadow: none; overflow: visible; }
-.audio-box .progress i { height: 8px; top: 0; bottom: auto; }
+.audio-box .progress, .one-busy .progress { height: auto; min-height: 8px; padding-top: 8px; background: none; box-shadow: none; overflow: visible; }
+.audio-box .progress i, .one-busy .progress i { height: 8px; top: 0; bottom: auto; }
 
 .toast {
   position: fixed;

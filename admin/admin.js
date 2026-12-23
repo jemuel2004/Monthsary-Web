@@ -10,6 +10,13 @@
   const API = '/api/';
   const MAX_FILE = 25 * 1024 * 1024;     // Cloudflare's limit per file
   const PHOTO_MAX = 1600, THUMB_MAX = 640;
+  const HEART_SPOTS = 46;                // the spots in the heart of photos (see js/chapters.js)
+  // the places on her site that have their own photos ("Move to…" sends a photo between them)
+  const PHOTO_PLACES = [
+    { path: 'photos', name: 'the 3D photo walk' },
+    { path: 'wallPhotos', name: 'the photo wall' },
+    { path: 'heartPhotos', name: 'the heart of photos' }
+  ];
 
   /* ------------------------------------------------------------------ */
   /*  little helpers                                                     */
@@ -345,10 +352,24 @@
     fireworks: 'Fireworks'
   };
 
+  // Each place on her site has its own photos, so no photo repeats from one place to another.
   const SECTIONS = [
-    { id: 'photos', icon: '📸', title: 'Photos', open: true,
-      hint: 'They fill the 3D photo walk, the photo wall and the heart made of photos. Between 6 and 20 looks lovely. Photos are made smaller before uploading, so they load fast on her phone.',
-      fields: [{ type: 'photos' }] },
+    { id: 'photos', icon: '📸', title: '3D photo walk', short: '3D walk', open: true,
+      hint: 'The photos she flies through in 3D. They only show here. Photos are made smaller before uploading, so they load fast on her phone.',
+      fields: [
+        { type: 'photos', path: 'photos' },
+        { type: 'text', path: 'gallery.title', label: 'Title' },
+        { type: 'text', path: 'gallery.subtitle', label: 'Line under the title' }
+      ] },
+    { id: 'wall', icon: '🖼️', title: 'Photo wall', short: 'Wall', open: true,
+      hint: 'The photos hanging on fairy lights. They only show here. If you leave it empty, the wall is skipped.',
+      fields: [
+        { type: 'photos', path: 'wallPhotos' },
+        { type: 'text', path: 'gallery.wallTitle', label: 'Title' }
+      ] },
+    { id: 'heart', icon: '💞', title: 'Heart of photos', short: 'Heart', open: true,
+      hint: `The photos that fly together into a big heart at the very end. They only show here, each one once. The heart has ${HEART_SPOTS} spots, and the spots without a photo stay pink.`,
+      fields: [{ type: 'photos', path: 'heartPhotos', spots: HEART_SPOTS }] },
     { id: 'songs', icon: '🎶', title: 'Songs', open: true,
       hint: 'The first song starts when she taps "Yes" on the envelope. mp3 or m4a, 25 MB at most each.',
       fields: [{ type: 'songs' }, { type: 'text', path: 'music.subtitle', label: 'Line under the music title' }] },
@@ -375,7 +396,7 @@
             { type: 'text', path: 'date', label: 'Date', help: 'Any words, or "start" for your start date, or "today".' },
             { type: 'text', path: 'title', label: 'Title' },
             { type: 'textarea', path: 'text', label: 'What happened' },
-            { type: 'photoPick', path: 'photo', label: 'Photo (optional)', none: 'No photo' }
+            { type: 'image', path: 'photo', thumbPath: 'photoThumb', label: 'Photo (optional)', help: 'Its own photo: it only shows in this moment.' }
           ] }
       ] },
     { id: 'letter', icon: '💌', title: 'Love letter', short: 'Letter',
@@ -387,12 +408,6 @@
         { type: 'textarea', path: 'letter.ps', label: 'P.S.' },
         { type: 'audio', path: 'letter.voice', label: 'Your voice reading it (optional)', help: 'Record it with your phone\'s voice recorder and upload it. A button appears above the letter.' },
         { type: 'text', path: 'letter.voiceLabel', label: 'Text on that button' }
-      ] },
-    { id: 'titles', icon: '🖼️', title: 'Photo chapter titles', short: 'Titles',
-      fields: [
-        { type: 'text', path: 'gallery.title', label: 'Photo walk title' },
-        { type: 'text', path: 'gallery.subtitle', label: 'Photo walk subtitle' },
-        { type: 'text', path: 'gallery.wallTitle', label: 'Photo wall title' }
       ] },
     { id: 'reasons', icon: '💗', title: 'Reasons I love you', short: 'Reasons',
       fields: [
@@ -446,7 +461,6 @@
     const host = $('#sections'), chips = $('#chips');
     host.innerHTML = '';
     chips.innerHTML = '';
-    pickers.length = 0;
     SECTIONS.forEach(s => {
       const d = el('details', 'sec card');
       d.id = 'sec-' + s.id;
@@ -474,9 +488,9 @@
       case 'range': return rangeField(def, root);
       case 'strings': return stringsField(def, root);
       case 'list': return listField(def, root);
-      case 'photos': return photosField();
+      case 'photos': return photosField(def);
       case 'songs': return songsField();
-      case 'photoPick': return photoPickField(def, root);
+      case 'image': return imageField(def, root);
       case 'audio': return audioField(def, root);
       case 'sound': return soundField(def, root);
       case 'codes': return codesField();
@@ -648,60 +662,85 @@
     return box;
   }
 
-  /* ---------- choosing one of your photos (timeline, song covers) ---------- */
-  const pickers = [];
-  function refreshPickers() {
-    for (let i = pickers.length - 1; i >= 0; i--) {
-      if (pickers[i].strip.isConnected) pickers[i].draw();
-      else pickers.splice(i, 1);
-    }
-  }
-  function photoPickField(def, root) {
+  /* ---------- one photo of its own (a moment of your story, a song's cover) ---------- */
+  function imageField(def, root) {
     const wrap = el('div', 'field', labelHtml(def));
-    const strip = el('div', 'pick-strip');
-    wrap.appendChild(strip);
+    const box = el('div', 'one-photo');
+    wrap.appendChild(box);
+    let busy = null;
+
     function draw() {
-      const cur = String(get(root, def.path) || '');
-      const photos = data.photos || [];
-      strip.innerHTML = '';
-      strip.appendChild(btn(def.none || 'None', 'pick pick-none' + (cur ? '' : ' is-on'), () => {
-        put(root, def.path, '');
-        changed();
-        draw();
-      }));
-      const opts = photos.map(p => p.src);
-      if (cur && !opts.includes(cur)) opts.unshift(cur);       // something chosen in js/config.js
-      opts.forEach((src, i) => {
-        const p = photos.find(x => x.src === src);
-        const b = btn('', 'pick' + (src === cur ? ' is-on' : ''), () => {
-          put(root, def.path, src);
-          changed();
-          draw();
-        });
-        b.setAttribute('aria-label', p ? `Photo ${photos.indexOf(p) + 1}` : src);
+      const src = String(get(root, def.path) || '');
+      const small = def.thumbPath ? String(get(root, def.thumbPath) || '') : '';
+      box.innerHTML = '';
+      const pic = btn('', 'one-pic' + (src ? '' : ' is-empty'), () => { if (!busy) choose(); });
+      pic.setAttribute('aria-label', src ? 'Replace this photo' : 'Add a photo');
+      if (src) {
         const img = el('img');
         img.alt = '';
         img.loading = 'lazy';
-        img.src = siteUrl((p && p.thumb) || src);
-        img.onerror = () => { img.remove(); b.classList.add('is-missing'); b.textContent = String(i + 1); };
-        b.appendChild(img);
-        strip.appendChild(b);
-      });
+        img.src = siteUrl(small || src);
+        img.onerror = () => { img.remove(); pic.classList.add('is-missing'); };
+        pic.appendChild(img);
+        if (!isMedia(src)) pic.appendChild(el('span', 'ph-sample', 'sample'));
+      } else {
+        pic.innerHTML = '<span aria-hidden="true">+</span>';
+      }
+      box.appendChild(pic);
+      const acts = el('div', 'one-acts');
+      if (busy) acts.appendChild(busy);
+      else {
+        acts.appendChild(btn(src ? 'Replace' : 'Add a photo', src ? 'btn btn-soft btn-sm' : 'btn btn-primary btn-sm', choose));
+        if (src) {
+          acts.appendChild(btn('Remove', 'btn btn-soft btn-sm', () => {
+            put(root, def.path, '');
+            if (def.thumbPath) put(root, def.thumbPath, '');
+            changed();
+            draw();
+          }));
+        }
+      }
+      box.appendChild(acts);
     }
+
+    function choose() {
+      pickFiles('image/*', false).then(files => { if (files[0]) addFile(files[0]); });
+    }
+
+    async function addFile(f) {
+      busy = el('div', 'one-busy');
+      const bar = progress(busy, 'Uploading…');
+      draw();
+      try {
+        bar.set(0.04);
+        const { full, thumb } = await preparePhoto(f);
+        bar.set(0.12);
+        const [big, small] = await Promise.all([
+          upload(full, f.name, k => bar.set(0.12 + k * 0.84)),
+          upload(thumb, 'small ' + f.name)
+        ]);
+        put(root, def.path, big.url);
+        if (def.thumbPath) put(root, def.thumbPath, small.url);
+        changed();
+        toast('Photo added ♡ Remember to Save.', 'ok');
+      } catch (e) {
+        toast(whyFailed(e), 'err');
+        if (e && e.message === 'locked') relogin();
+      }
+      busy = null;
+      draw();
+    }
+
     draw();
-    pickers.push({ strip, draw });
     return wrap;
   }
 
-  // a replaced or removed photo updates the covers and the timeline too
-  function swapPhoto(oldSrc, newSrc) {
-    (data.songs || []).forEach(s => { if (s && s.cover === oldSrc) s.cover = newSrc; });
-    (data.timeline || []).forEach(t => { if (t && t.photo === oldSrc) t.photo = newSrc; });
-    refreshPickers();
-  }
+  /* ---------- the photos of one place (the 3D walk, the wall or the heart) ---------- */
+  const photoGrids = {};       // place -> redraw, so a photo moved to another place shows up there
 
-  /* ---------- photos ---------- */
-  function photosField() {
+  function photosField(def) {
+    const place = def.path;
+    const list = () => listOf(data, place);
     const wrap = el('div', 'photos');
     const top = el('div', 'ph-top');
     const count = el('span', 'ph-count');
@@ -711,16 +750,19 @@
     const busy = [];
 
     function draw() {
-      const list = data.photos || (data.photos = []);
+      const arr = list();
       grid.innerHTML = '';
-      list.forEach((p, i) => grid.appendChild(card(p, i)));
+      arr.forEach((p, i) => grid.appendChild(card(p, i)));
       busy.forEach(b => grid.appendChild(b.el));
       const addTile = btn('', 'ph-add', () => choose());
       addTile.innerHTML = '<span aria-hidden="true">+</span>Add photos';
       grid.appendChild(addTile);
-      count.textContent = list.length === 1 ? '1 photo' : `${list.length} photos`;
-      refreshPickers();
+      const n = arr.length;
+      let label = n === 1 ? '1 photo' : `${n} photos`;
+      if (def.spots) label = n > def.spots ? `${n} photos · only ${def.spots} fit in the heart` : `${n} of ${def.spots} spots`;
+      count.textContent = label;
     }
+    photoGrids[place] = draw;
 
     function card(p, i) {
       const c = el('div', 'ph-card');
@@ -747,10 +789,26 @@
       });
       const row = el('div', 'ph-tools');
       row.appendChild(btn('Replace', 'btn btn-soft btn-sm', () => choose(i)));
-      row.appendChild(tools(data.photos, i, draw, {
-        sideways: true, confirm: 'Remove this photo?', onRemove: gone => swapPhoto(gone.src, '')
-      }));
+      row.appendChild(tools(list(), i, draw, { sideways: true, confirm: 'Remove this photo?' }));
       c.appendChild(row);
+      // put it in another place instead: it moves, so it still shows only once
+      const move = el('select', 'f-input ph-move');
+      move.setAttribute('aria-label', `Move photo ${i + 1} to another place`);
+      move.innerHTML = '<option value="">Move to…</option>' + PHOTO_PLACES.filter(x => x.path !== place)
+        .map(x => `<option value="${x.path}">${esc(x.name)}</option>`).join('');
+      move.addEventListener('change', () => {
+        const to = PHOTO_PLACES.find(x => x.path === move.value);
+        const arr = list();
+        const k = arr.indexOf(p);
+        if (!to || k < 0) return;
+        arr.splice(k, 1);
+        listOf(data, to.path).push(p);
+        changed();
+        draw();
+        if (photoGrids[to.path]) photoGrids[to.path]();
+        toast(`Moved to ${to.name} ♡ Remember to Save.`, 'ok');
+      });
+      c.appendChild(move);
       return c;
     }
 
@@ -760,14 +818,15 @@
 
     async function addFiles(files, at) {
       if (!files.length) return;
+      const target = at != null ? list()[at] : null;      // the photo being replaced, wherever it goes meanwhile
       const jobs = files.map(f => {
         const b = { el: el('div', 'ph-card is-busy', `<div class="ph-img"><span class="ph-busy-txt">${esc(f.name || 'photo')}</span></div>`) };
         const bar = progress($('.ph-img', b.el));
         b.set = bar.set;
         return { f, b };
       });
-      if (at == null) jobs.forEach(j => busy.push(j.b));
-      else { busy.push(jobs[0].b); }
+      if (target) busy.push(jobs[0].b);
+      else jobs.forEach(j => busy.push(j.b));
       draw();
       let added = 0;
       for (const { f, b } of jobs) {
@@ -779,14 +838,11 @@
             upload(full, f.name, k => b.set(0.12 + k * 0.84)),
             upload(thumb, 'small ' + f.name)
           ]);
-          if (at != null && data.photos[at]) {
-            const p = data.photos[at];
-            const old = p.src;
-            p.src = big.url;
-            p.thumb = small.url;
-            swapPhoto(old, big.url);
+          if (target) {
+            target.src = big.url;
+            target.thumb = small.url;
           } else {
-            data.photos.push({ src: big.url, thumb: small.url, caption: '' });
+            list().push({ src: big.url, thumb: small.url, caption: '' });
           }
           added++;
           changed();
@@ -797,8 +853,9 @@
         const k = busy.indexOf(b);
         if (k >= 0) busy.splice(k, 1);
         draw();
+        if (target) break;
       }
-      if (added) toast(at != null ? 'Photo replaced ♡ Remember to Save.' : `${added} photo${added > 1 ? 's' : ''} added ♡ Write captions, then Save.`, 'ok');
+      if (added) toast(target ? 'Photo replaced ♡ Remember to Save.' : `${added} photo${added > 1 ? 's' : ''} added ♡ Write captions, then Save.`, 'ok');
     }
 
     draw();
@@ -858,7 +915,7 @@
         fileRow.appendChild(a);
       }
       fileRow.appendChild(btn(isMedia(s.src) ? 'Replace song' : isBox(s) ? 'Use my own song instead' : 'Choose song file', 'btn btn-soft btn-sm', () => choose(i)));
-      c.appendChild(photoPickField({ label: 'Cover photo', path: 'cover', none: 'Auto' }, s));
+      c.appendChild(imageField({ label: 'Cover photo (optional)', path: 'cover', thumbPath: 'coverThumb', help: 'Its own photo. Without one, the song gets a pink cover.' }, s));
       $('.obj-head', c).appendChild(tools(data.songs, i, draw, { confirm: 'Remove this song?' }));
       return c;
     }

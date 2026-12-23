@@ -1629,6 +1629,16 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   background: linear-gradient(180deg, var(--deep) 0%, #4a1a40 12%, #6c2b58 22%, #934470 32%, #b8628a 42%, #d6869f 52%, #e9a9c0 62%, #f4c8d7 72%, #fadfe8 82%, #fdeef2 91%, var(--page) 100%);
 }
 .wall .sec-head { padding: 0 20px; }
+/* A place without photos is skipped, so the night sky only shows around the 3D walk:
+   no walk = the wall starts right away; no wall = the night fades back to the page after the walk */
+.memories.no-walk::before, .memories.no-walk .wall::before { display: none; }
+.memories.no-walk .wall { padding-top: clamp(70px, 10vw, 120px); }
+.memories.no-wall::after {
+  content: "";
+  display: block;
+  height: 30vh;
+  background: linear-gradient(180deg, var(--deep) 0%, #4a1a40 12%, #6c2b58 22%, #934470 32%, #b8628a 42%, #d6869f 52%, #e9a9c0 62%, #f4c8d7 72%, #fadfe8 82%, #fdeef2 91%, var(--page) 100%);
+}
 .wall-title { margin: 0; font-size: clamp(3rem, 10vw, 5rem); line-height: 1.15; color: var(--wine); }
 .string-gallery { position: relative; width: 100%; max-width: 1240px; margin: 0 auto; }
 .string-row { position: relative; width: 100%; }

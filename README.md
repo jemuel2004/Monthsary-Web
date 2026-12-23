@@ -8,8 +8,8 @@ A little website for her.
 
 Everything she sees is set on the admin page, at your link followed by `/admin` (for example `monthsary-web.your-name.workers.dev/admin`). You never have to edit the code:
 
-- **Photos**: pick them from your phone or laptop. They are made smaller automatically, so they load fast on her phone. Add a caption to each one, and choose which part of the photo stays in view.
-- **Songs**: upload mp3 or m4a files (25 MB at most each), pick a cover photo, and add a note or a lyric. The first song starts when she taps "Yes".
+- **Photos**: the 3D photo walk, the photo wall and the heart at the end each have their own photos, so no photo repeats from one place to another. Each moment of your story and each song can have its own photo too. Pick them from your phone or laptop: they're made smaller automatically, so they load fast on her phone. Add a caption to each one, and choose which part of the photo stays in view. Put a photo in the wrong place? Use **Move to…** under it. A place with no photos is skipped, and the heart's empty spots stay pink.
+- **Songs**: upload mp3 or m4a files (25 MB at most each), add a cover photo, and add a note or a lyric. The first song starts when she taps "Yes".
 - **Words**: your names and your date, the greeting, your story, the love letter (and a recording of your voice reading it), the reasons, the cake, the ending, and the small texts on the lock and the envelope.
 - **Sound effects**, and your **codes**.
 

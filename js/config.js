@@ -73,12 +73,14 @@ window.LOVE_CONFIG = {
     voiceLabel: "listen to me read it"
   },
 
-  /* 📸 Your photos.
-        1. Put your pictures inside the "photos" folder.
-        2. Name them 1.jpg, 2.jpg, 3.jpg ... (or change the names below to match yours).
-        3. Write a little caption for each one.
-        Want more? Just copy a line. Fewer? Delete a line.
-        If a face gets cut off, add  position: "top"  to that line. */
+  /* 📸 Your photos. Each place on the site has its OWN photos, so no photo repeats:
+        photos       = the 3D photo walk ("Our Little Moments")
+        wallPhotos   = the photo wall on fairy lights ("All of Us")
+        heartPhotos  = the heart made of photos at the end (46 spots, each photo used once)
+        A place with no photos is skipped (the heart stays pink).
+        The easy way is your admin page: each place has its own box there.
+        By hand: put pictures in the "photos" folder and write their names below,
+        with a little caption for each one. If a face gets cut off, add  position: "top" */
   photos: [
     { src: "photos/1.jpg", caption: "the day it all started" },
     { src: "photos/2.jpg", caption: "my favorite smile" },
@@ -89,6 +91,8 @@ window.LOVE_CONFIG = {
     { src: "photos/7.jpg", caption: "best day ever" },
     { src: "photos/8.jpg", caption: "forever starts here" }
   ],
+  wallPhotos: [],
+  heartPhotos: [],
   gallery: {
     title: "Our Little Moments",
     subtitle: "every photo of us is my favorite place to be",

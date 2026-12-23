@@ -341,9 +341,12 @@
   })();
 
   /* ------------------------------------------------------------------ */
-  /*  photos                                                             */
+  /*  photos: each place on her site has its own, so none of them repeat */
   /* ------------------------------------------------------------------ */
-  const PHOTOS = (CFG.photos || []).filter(p => p && p.src);
+  const onlyPhotos = a => (Array.isArray(a) ? a : []).filter(p => p && p.src);
+  const PHOTOS = onlyPhotos(CFG.photos);        // the 3D photo walk
+  const WALL = onlyPhotos(CFG.wallPhotos);      // the photo wall
+  const HEART = onlyPhotos(CFG.heartPhotos);    // the heart made of photos, at the end
   const PLACEHOLDER_COLORS = [['#ffd6e0', '#f7a1b8'], ['#ffe5d4', '#f6a6a0'], ['#efdcff', '#f5a3c7'], ['#ffe9ec', '#f48fb1'], ['#fde2f3', '#c9b6f2'], ['#fff0e0', '#f9a8b5']];
 
   function placeholderFor(label, i = 0) {
@@ -351,7 +354,7 @@
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='600' height='600' fill='url(#g)'/><g fill='#fff' opacity='.32'><circle cx='110' cy='120' r='62'/><circle cx='505' cy='95' r='34'/><circle cx='470' cy='470' r='84'/><circle cx='140' cy='500' r='28'/></g><path transform='translate(222 168) scale(6.5)' fill='#fff' opacity='.92' d='${HEART_PATH}'/><text x='300' y='430' text-anchor='middle' font-family='Georgia,serif' font-style='italic' font-size='34' fill='#fff'>add your photo</text><text x='300' y='474' text-anchor='middle' font-family='Georgia,serif' font-size='26' fill='#fff' opacity='.88'>${esc(label)}</text></svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
-  const placeholder = i => placeholderFor(PHOTOS[i] ? PHOTOS[i].src : '', i);
+  const placeholder = (i, list = PHOTOS) => placeholderFor(list[i] ? list[i].src : '', i);
 
   /* Phones save pictures as 1.JPG, 1.jpeg, 1.png… and websites care about capital letters.
      So if "photos/1.jpg" isn't there, quietly try the usual spellings before giving up.
@@ -408,12 +411,16 @@
     img.src = imgKnown.get(src) || src;
     return img;
   }
-  // photos added on the admin page also come in a small size for the little tiles
-  const photoImg = (i, lazy, little) => smartImg((little && PHOTOS[i].thumb) || PHOTOS[i].src, {
-    alt: PHOTOS[i].caption || 'us', lazy, fallback: placeholder(i), position: PHOTOS[i].position
-  });
+  // photo i of a list (the 3D walk unless another list is given). Photos added on the
+  // admin page also come in a small size for the little tiles.
+  function photoImg(i, lazy, little, list = PHOTOS) {
+    const p = list[i];
+    return smartImg((little && p.thumb) || p.src, {
+      alt: p.caption || 'us', lazy, fallback: placeholder(i, list), position: p.position
+    });
+  }
   const thumbOf = src => {
-    const p = PHOTOS.find(x => x.src === src);
+    const p = [PHOTOS, WALL, HEART].map(l => l.find(x => x.src === src)).find(Boolean);
     return (p && p.thumb) || src;
   };
 
@@ -422,7 +429,9 @@
     herName = String(CFG.herName || 'My Love').trim();
     yourName = String(CFG.yourName || 'Me').trim();
     START = parseDate(CFG.startDate);
-    PHOTOS.splice(0, PHOTOS.length, ...(CFG.photos || []).filter(p => p && p.src));
+    PHOTOS.splice(0, PHOTOS.length, ...onlyPhotos(CFG.photos));
+    WALL.splice(0, WALL.length, ...onlyPhotos(CFG.wallPhotos));
+    HEART.splice(0, HEART.length, ...onlyPhotos(CFG.heartPhotos));
     applyTexts();
     Object.assign(window.Love, { herName, yourName, START });
   }
@@ -915,7 +924,7 @@
     CFG, $, $$, rand, pick, sleep, clamp, get, esc, pad, fmtTime, shuffle, txt, sfx, cssUrl,
     html, DPR, REDUCED, FINE, small, herName, yourName, HEART_PATH, HEART_SVG, PINKS, state,
     titleParts, parseDate, fmtDate, START, monthsaries, splitWords, splitChars,
-    burst, toast, Flora, PHOTOS, placeholder, placeholderFor, smartImg, photoImg, resolveImg, thumbOf,
+    burst, toast, Flora, PHOTOS, WALL, HEART, placeholder, placeholderFor, smartImg, photoImg, resolveImg, thumbOf,
     heartPt, Fireworks, Confetti, Scroll, tilt,
     applyTexts, applyConfig, later: fn => later.push(fn), runLater
   };
