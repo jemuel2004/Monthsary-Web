@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" class="no-scroll">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a0a16">
+  <meta name="robots" content="noindex, nofollow">
+  <title>For You ♡</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e0577f' d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Great+Vibes&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<!--
+  ♡ You don't need to edit this file.
+    All your words, photos, songs and sounds live in  js/config.js
+-->
+<body>
+
+<!-- Shared artwork: icons, gradients, the wax seal -->
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gLockHeart" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc6d6"/>
+      <stop offset=".5" stop-color="#ff7aa2"/>
+      <stop offset="1" stop-color="#c2185b"/>
+    </linearGradient>
+    <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fdeec3"/>
+      <stop offset=".5" stop-color="#dcb672"/>
+      <stop offset="1" stop-color="#a5763a"/>
+    </linearGradient>
+    <radialGradient id="gWax" cx=".36" cy=".3" r=".8">
+      <stop offset="0" stop-color="#e65b80"/>
+      <stop offset=".5" stop-color="#ab1f48"/>
+      <stop offset="1" stop-color="#650d28"/>
+    </radialGradient>
+    <radialGradient id="gWaxInner" cx=".5" cy=".42" r=".6">
+      <stop offset="0" stop-color="#b3244f"/>
+      <stop offset="1" stop-color="#7c1234"/>
+    </radialGradient>
+    <linearGradient id="gLeaf" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5f8c60"/>
+      <stop offset="1" stop-color="#a3c79b"/>
+    </linearGradient>
+    <linearGradient id="gEnvL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f9c4d1"/>
+      <stop offset="1" stop-color="#f0a6b9"/>
+    </linearGradient>
+    <linearGradient id="gEnvR" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#f7bccb"/>
+      <stop offset="1" stop-color="#ec9db2"/>
+    </linearGradient>
+    <linearGradient id="gEnvB" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#fdd7e0"/>
+      <stop offset="1" stop-color="#f6b9c9"/>
+    </linearGradient>
+    <linearGradient id="gEnvFlap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2a5ba"/>
+      <stop offset="1" stop-color="#f9c7d4"/>
+    </linearGradient>
+    <filter id="fEnvShadow" x="-10%" y="-25%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="-1.4" stdDeviation="1.8" flood-color="#6d1a3c" flood-opacity=".22"/>
+    </filter>
+  </defs>
+
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><rect x="5" y="5" width="2.4" height="14" rx="1.1"/><path d="M19.5 6.3v11.4a1 1 0 0 1-1.55.83l-8.6-5.7a1 1 0 0 1 0-1.66l8.6-5.7a1 1 0 0 1 1.55.83z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><rect x="16.6" y="5" width="2.4" height="14" rx="1.1"/><path d="M4.5 6.3v11.4a1 1 0 0 0 1.55.83l8.6-5.7a1 1 0 0 0 0-1.66l-8.6-5.7a1 1 0 0 0-1.55.83z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9.2 5h9.3A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5H9.2a2 2 0 0 1-1.5-.68L3.4 13.3a2 2 0 0 1 0-2.6l4.3-5.02A2 2 0 0 1 9.2 5z M11.5 9.5l5 5 M16.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3.5 9.3h3.4L12 5.2v13.6l-5.1-4.1H3.5z" fill="currentColor"/><path d="M15.4 8.8a4.4 4.4 0 0 1 0 6.4M18 6.2a8 8 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3.5 9.3h3.4L12 5.2v13.6l-5.1-4.1H3.5z" fill="currentColor"/><path d="M15.6 9.4l5.2 5.2M20.8 9.4l-5.2 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-flourish" viewBox="0 0 240 30">
+    <g fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">
+      <path d="M10 15H72"/>
+      <path d="M72 15c13 0 17-8 26-6.5 7 1.2 6.2 10.5-.6 10-5.4-.4-4.5-6.6 1-6"/>
+      <path d="M230 15H168"/>
+      <path d="M168 15c-13 0-17-8-26-6.5-7 1.2-6.2 10.5.6 10 5.4-.4 4.5-6.6-1-6"/>
+    </g>
+    <circle cx="7" cy="15" r="1.7" fill="currentColor"/>
+    <circle cx="233" cy="15" r="1.7" fill="currentColor"/>
+    <path transform="translate(112.2 7.4) scale(.65)" fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+  </symbol>
+  <symbol id="i-seal" viewBox="0 0 100 100">
+    <path d="M41.5 5.9Q50 3 58.7 5.5Q67.4 8.1 74.9 12.8Q82.4 17.6 87.1 25.2Q91.8 32.7 94.5 41.4Q97.3 50 93.7 58.3Q90.1 66.6 87.1 75.3Q84 84 75.4 87.4Q66.9 90.7 58.4 93.6Q50 96.5 41.3 94.3Q32.5 92.2 25 87.3Q17.5 82.5 13.1 74.8Q8.7 67.1 5.5 58.6Q2.3 50 6.1 41.7Q10 33.4 13.1 24.8Q16.2 16.2 24.6 12.5Q32.9 8.8 41.5 5.9Z" fill="url(#gWax)"/>
+    <circle cx="50" cy="50" r="31" fill="url(#gWaxInner)"/>
+    <circle cx="50" cy="50" r="31" fill="none" stroke="#5a0a22" stroke-opacity=".5" stroke-width="2.2"/>
+    <circle cx="50" cy="50" r="27" fill="none" stroke="#f08aa6" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 3"/>
+    <path transform="translate(32.6 33.6) scale(1.45)" fill="#f28aa8" fill-opacity=".45" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+    <path transform="translate(33.4 34.4) scale(1.45)" fill="#7a1032" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+    <ellipse cx="34" cy="26" rx="13" ry="5.5" fill="#fff" opacity=".2" transform="rotate(-32 34 26)"/>
+  </symbol>
+</svg>
+
+
+<!-- ═════════════════════════════  1 · THE LOCK  ═════════════════════════════ -->
+<section class="scene scene-lock is-active" id="sceneLock" aria-label="Enter the secret code">
+  <canvas class="lock-canvas" id="lockCanvas" aria-hidden="true"></canvas>
+  <p class="lock-heart-text script" id="lockHeartText" aria-hidden="true" data-her-name>My Love</p>
+
+  <div class="lock-tilt" id="lockTilt">
+    <div class="lock-card" id="lockCard">
+      <span class="lock-glare" aria-hidden="true"></span>
+      <div class="lock-icon" id="lockIcon" aria-hidden="true">
+        <svg class="lock-svg" viewBox="0 0 120 150">
+          <path class="lock-shackle" d="M38 76V41a22 22 0 0 1 44 0v35" fill="none" stroke="url(#gGold)" stroke-width="9" stroke-linecap="round"/>
+          <path class="lock-body" d="M60 143C22 115 6 95 6 77c0-16 12-26 27-26 12 0 21 7 27 17 6-10 15-17 27-17 15 0 27 10 27 26 0 18-16 38-54 66z" fill="url(#gLockHeart)"/>
+          <ellipse cx="31" cy="70" rx="12" ry="6.5" fill="#fff" opacity=".38" transform="rotate(-38 31 70)"/>
+          <g fill="#5a0f2c">
+            <circle cx="60" cy="91" r="8"/>
+            <path d="M55.6 95l-2.4 18h13.6l-2.4-18z"/>
+          </g>
+        </svg>
+      </div>
+
+      <p class="eyebrow eyebrow--light" data-text="lock.eyebrow">for your eyes only</p>
+      <h1 class="lock-title script" data-text="lock.title">Hello, my love</h1>
+      <p class="lock-sub" data-text="lock.subtitle">This little world is locked, and only you have the key.</p>
+
+      <div class="pin" id="pin" aria-hidden="true"></div>
+      <p class="lock-msg" id="lockMsg" role="status" aria-live="polite"></p>
+
+      <div class="keypad" id="keypad" aria-label="Keypad">
+        <button class="key" type="button" data-key="1">1</button>
+        <button class="key" type="button" data-key="2">2</button>
+        <button class="key" type="button" data-key="3">3</button>
+        <button class="key" type="button" data-key="4">4</button>
+        <button class="key" type="button" data-key="5">5</button>
+        <button class="key" type="button" data-key="6">6</button>
+        <button class="key" type="button" data-key="7">7</button>
+        <button class="key" type="button" data-key="8">8</button>
+        <button class="key" type="button" data-key="9">9</button>
+        <button class="key key--ghost" type="button" data-key="clear" aria-label="Clear"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></button>
+        <button class="key" type="button" data-key="0">0</button>
+        <button class="key key--ghost" type="button" data-key="back" aria-label="Delete"><svg viewBox="0 0 24 24"><use href="#i-back"/></svg></button>
+      </div>
+
+      <form class="pass-form" id="passForm" hidden>
+        <input class="pass-input" id="passInput" type="password" autocomplete="off" placeholder="type the secret word…" aria-label="Secret password">
+        <button class="btn btn-yes btn-sm" type="submit">unlock ♡</button>
+      </form>
+
+      <button class="hint-btn" id="hintBtn" type="button">need a little hint?</button>
+      <p class="hint-text" id="hintText" hidden></p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═════════════════════════════  2 · THE ENVELOPE  ═════════════════════════════ -->
+<section class="scene scene-envelope" id="sceneEnvelope" aria-label="A letter for you">
+  <div class="env-stage">
+    <p class="eyebrow" data-text="envelope.eyebrow">special delivery for</p>
+    <h2 class="env-title script" data-her-name>My Love</h2>
+
+    <div class="envelope-wrap" id="envelopeWrap">
+      <div class="env-tilt" id="envTilt">
+        <div class="envelope" id="envelope">
+          <div class="env-back"></div>
+          <div class="env-letter" id="envLetter">
+            <span class="fold-for">for you</span>
+            <span class="fold-name script" data-her-name>My Love</span>
+            <span class="fold-heart" aria-hidden="true">♡</span>
+          </div>
+          <div class="env-front" aria-hidden="true">
+            <svg viewBox="0 0 300 200" preserveAspectRatio="none">
+              <path d="M0 0L146 104Q150 107 146 110L0 200Z" fill="url(#gEnvL)"/>
+              <path d="M300 0L154 104Q150 107 154 110L300 200Z" fill="url(#gEnvR)"/>
+              <path d="M0 200L144 97Q150 92 156 97L300 200Z" fill="url(#gEnvB)" filter="url(#fEnvShadow)"/>
+            </svg>
+            <span class="env-to">to: <span data-her-name>my love</span> ♡</span>
+          </div>
+          <div class="env-flap" aria-hidden="true">
+            <svg viewBox="0 0 300 116" preserveAspectRatio="none">
+              <path d="M8 0H292Q300 0 295 4L158 110Q150 116 142 110L5 4Q0 0 8 0Z" fill="url(#gEnvFlap)" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>
+            </svg>
+          </div>
+          <button class="env-seal" id="envSeal" type="button" aria-label="Open the letter">
+            <svg class="seal-half seal-half--l" viewBox="0 0 100 100"><use href="#i-seal"/></svg>
+            <svg class="seal-half seal-half--r" viewBox="0 0 100 100"><use href="#i-seal"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="env-shadow" aria-hidden="true"></div>
+    </div>
+
+    <p class="env-question" id="envQuestion" data-text="envelope.question">Do you want to open it?</p>
+    <div class="env-actions" id="envActions">
+      <button class="btn btn-yes" id="btnYes" type="button">Yes 💖</button>
+      <button class="btn btn-no" id="btnNo" type="button">No 🙈</button>
+    </div>
+    <p class="env-tease" id="envTease" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- the letter from the envelope, unfolding -->
+<div class="unfold" id="unfold" aria-hidden="true" hidden>
+  <div class="uf-paper" id="ufPaper">
+    <div class="uf-panel uf-mid">
+      <div class="uf-face uf-in">
+        <p class="uf-title"><span class="uf-happy script" id="ufHappy">Happy</span><span class="uf-month" id="ufMonth">Monthsary</span></p>
+      </div>
+    </div>
+    <div class="uf-panel uf-bot" id="ufBot">
+      <div class="uf-face uf-in">
+        <p class="uf-name script" data-her-name>My Love</p>
+        <p class="uf-love">I love you <span aria-hidden="true">♡</span></p>
+      </div>
+      <div class="uf-face uf-out">
+        <svg class="uf-seal" viewBox="0 0 100 100"><use href="#i-seal"/></svg>
+      </div>
+    </div>
+    <div class="uf-panel uf-top" id="ufTop">
+      <div class="uf-face uf-in">
+        <p class="uf-eyebrow" data-text="hero.eyebrow">to the love of my life</p>
+        <p class="uf-date" id="ufDate"></p>
+      </div>
+      <div class="uf-face uf-out">
+        <span class="fold-for">for you</span>
+        <span class="fold-name script" data-her-name>My Love</span>
+        <span class="fold-heart" aria-hidden="true">♡</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═════════════════════════════  3 · OUR LITTLE WORLD  ═════════════════════════════ -->
+<main class="main" id="main" aria-hidden="true" inert>
+
+  <!-- Happy Monthsary -->
+  <section class="hero" id="hero" data-chapter="Happy Monthsary">
+    <div class="hero-bg" aria-hidden="true">
+      <span class="blob blob--1"></span>
+      <span class="blob blob--2"></span>
+      <span class="blob blob--3"></span>
+    </div>
+    <canvas class="hero-fireworks" id="heroFireworks" aria-hidden="true"></canvas>
+    <svg class="bouquet bouquet--left" id="bouquetLeft" aria-hidden="true"></svg>
+    <svg class="bouquet bouquet--right" id="bouquetRight" aria-hidden="true"></svg>
+
+    <div class="hero-content" id="heroContent">
+      <p class="eyebrow hero-eyebrow" data-text="hero.eyebrow">to the love of my life</p>
+      <h1 class="hero-title" id="heroTitle">
+        <span class="ht-happy script" id="heroHappy">Happy</span>
+        <span class="ht-month" id="heroMonth">Monthsary</span>
+      </h1>
+      <p class="hero-name"><span class="script" data-her-name>My Love</span></p>
+      <p class="hero-line" data-text="hero.line">Every love story is beautiful, but ours is my favorite.</p>
+      <div class="hero-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></div>
+      <div class="scroll-cue" aria-hidden="true">
+        <span data-text="hero.scrollHint">scroll slowly, my love</span>
+        <i></i>
+      </div>
+    </div>
+  </section>
+
+  <!-- Together -->
+  <section class="section together" id="together" data-chapter="Together">
+    <header class="sec-head fx3d">
+      <p class="eyebrow">since <span id="sinceDate"></span></p>
+      <h2 class="sec-title script split" data-text="together.title">Together for</h2>
+    </header>
+    <div class="flip-clock fx3d" id="flipClock">
+      <div class="fc-unit"><div class="fc-digits" id="fcDays"></div><span class="fc-label">days</span></div>
+      <div class="fc-unit"><div class="fc-digits" id="fcHours"></div><span class="fc-label">hours</span></div>
+      <div class="fc-unit"><div class="fc-digits" id="fcMins"></div><span class="fc-label">minutes</span></div>
+      <div class="fc-unit"><div class="fc-digits" id="fcSecs"></div><span class="fc-label">seconds</span></div>
+    </div>
+    <div class="next-month fx3d" id="nextMonth">
+      <p class="next-label" id="nextLabel">until our next monthsary</p>
+      <p class="next-time" id="nextTime"></p>
+      <div class="next-bar" aria-hidden="true">
+        <span class="next-fill" id="nextFill"></span>
+        <svg class="next-heart" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+      </div>
+      <div class="next-dates"><span id="nextFrom"></span><span id="nextTo"></span></div>
+    </div>
+    <p class="together-note fx3d">≈ <span id="heartbeats">0</span> heartbeats, and every single one of them was yours.</p>
+  </section>
+
+  <!-- Our story -->
+  <section class="section story" id="story" data-chapter="Our story">
+    <header class="sec-head fx3d">
+      <p class="eyebrow">chapter one</p>
+      <h2 class="sec-title script split" data-text="story.title">Our Story</h2>
+      <p class="sec-sub" data-text="story.subtitle">the little moments that became us</p>
+    </header>
+    <div class="timeline" id="timeline">
+      <div class="tl-line" aria-hidden="true"><span class="tl-fill"></span></div>
+    </div>
+  </section>
+
+  <!-- Love letter -->
+  <section class="section letter-section" id="letterSection" data-chapter="A letter">
+    <header class="sec-head fx3d">
+      <p class="eyebrow">chapter two</p>
+      <h2 class="sec-title script split">A Letter For You</h2>
+      <svg class="flourish" viewBox="0 0 240 30" aria-hidden="true"><use href="#i-flourish"/></svg>
+    </header>
+
+    <div class="voice-wrap fx3d" id="letterVoiceWrap" hidden>
+      <button class="voice-btn" id="letterVoice" type="button">
+        <span class="vb-icon"><svg class="ico-play" viewBox="0 0 24 24"><use href="#i-play"/></svg><svg class="ico-pause" viewBox="0 0 24 24"><use href="#i-pause"/></svg></span>
+        <span class="vb-label" data-text="letter.voiceLabel">listen to me read it</span>
+        <span class="vb-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+    </div>
+
+    <article class="letter" id="letter" aria-label="Love letter">
+      <span class="letter-tape" aria-hidden="true"></span>
+      <p class="letter-date ink" id="letterDate"></p>
+      <p class="letter-greeting ink" id="letterGreeting"></p>
+      <div class="letter-body" id="letterBody"></div>
+      <p class="letter-closing ink" id="letterClosing"></p>
+      <p class="letter-signature script ink" id="letterSignature"></p>
+      <p class="letter-ps ink" id="letterPS"></p>
+      <svg class="letter-seal" id="letterSeal" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-seal"/></svg>
+      <svg class="letter-sprig" id="letterSprig" aria-hidden="true"></svg>
+    </article>
+  </section>
+
+  <!-- Photos: a walk through our memories -->
+  <section class="memories" id="memories" data-chapter="Our photos">
+    <div class="fly" id="fly">
+      <div class="fly-stage" id="flyStage">
+        <canvas class="fly-sky" id="flySky" aria-hidden="true"></canvas>
+        <div class="fly-world" id="flyWorld">
+          <div class="fly-title" id="flyTitle">
+            <p class="eyebrow eyebrow--light">chapter three</p>
+            <h2 class="fly-h script" data-text="gallery.title">Our Little Moments</h2>
+            <p class="fly-sub" data-text="gallery.subtitle">every photo of us is my favorite place to be</p>
+          </div>
+        </div>
+        <p class="fly-hint" id="flyHint">keep scrolling, slowly ♡</p>
+        <p class="fly-count" id="flyCount" aria-hidden="true"></p>
+        <p class="fly-end script" id="flyEnd">and so many more to come ♡</p>
+      </div>
+    </div>
+
+    <div class="wall" id="wall">
+      <header class="sec-head fx3d">
+        <p class="eyebrow">every single one of them</p>
+        <h3 class="wall-title script split" data-text="gallery.wallTitle">All of Us</h3>
+      </header>
+      <div class="string-gallery" id="stringGallery"></div>
+      <p class="small-hint fx3d">tap a photo to see it up close</p>
+    </div>
+  </section>
+
+  <!-- Songs -->
+  <section class="section music" id="music" data-chapter="Our songs">
+    <div class="music-bg" id="musicBg" aria-hidden="true"><i></i><i></i></div>
+    <header class="sec-head fx3d">
+      <p class="eyebrow">chapter four</p>
+      <h2 class="sec-title script split">The Soundtrack of Us</h2>
+      <p class="sec-sub" data-text="music.subtitle">songs that sound like you</p>
+    </header>
+
+    <div class="cf fx3d" id="coverflow">
+      <div class="cf-stage" id="cfStage">
+        <div class="cf-track" id="cfTrack"></div>
+        <div class="music-notes" id="musicNotes" aria-hidden="true"></div>
+      </div>
+      <div class="cf-dots" id="cfDots" aria-hidden="true"></div>
+    </div>
+
+    <div class="now fx3d" id="player">
+      <p class="eyebrow">now playing</p>
+      <h3 class="track-title" id="trackTitle">—</h3>
+      <p class="track-artist" id="trackArtist"></p>
+      <p class="track-note" id="trackNote"></p>
+      <p class="track-lyric" id="trackLyric" hidden></p>
+      <div class="viz" id="viz" aria-hidden="true"></div>
+      <div class="progress">
+        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+        <div class="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+      </div>
+      <div class="controls">
+        <button class="ctrl" id="btnPrev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><use href="#i-prev"/></svg></button>
+        <button class="ctrl ctrl--play" id="btnPlay" type="button" aria-label="Play">
+          <svg class="ico-play" viewBox="0 0 24 24"><use href="#i-play"/></svg>
+          <svg class="ico-pause" viewBox="0 0 24 24"><use href="#i-pause"/></svg>
+        </button>
+        <button class="ctrl" id="btnNext" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><use href="#i-next"/></svg></button>
+      </div>
+      <p class="small-hint">swipe the covers to choose a song ♫</p>
+    </div>
+  </section>
+
+  <!-- Reasons -->
+  <section class="section reasons" id="reasons" data-chapter="Reasons">
+    <header class="sec-head fx3d">
+      <p class="eyebrow">chapter five</p>
+      <h2 class="sec-title script split">Reasons I Love You</h2>
+      <p class="sec-sub">tap the card, or swipe it, for the next one</p>
+    </header>
+    <div class="deck-wrap fx3d"><div class="deck" id="deck"></div></div>
+    <div class="deck-foot fx3d">
+      <span class="deck-count" id="deckCount"></span>
+      <button class="btn btn-soft" id="btnNextReason" type="button">next reason ♡</button>
+    </div>
+  </section>
+
+  <!-- Make a wish -->
+  <section class="section wish" id="wish" data-chapter="A wish">
+    <header class="sec-head fx3d">
+      <p class="eyebrow eyebrow--light">chapter six</p>
+      <h2 class="sec-title script split" data-text="wish.title">Make a Wish</h2>
+      <p class="sec-sub" data-text="wish.subtitle">close your eyes, make a wish, then blow out the candles</p>
+    </header>
+    <div class="cake-wrap fx3d">
+      <div class="cake-glow" aria-hidden="true"></div>
+      <div class="cake" id="cake" role="button" tabindex="0" aria-label="Blow out the candles">
+        <svg class="cake-svg" id="cakeSvg" viewBox="0 0 320 260" aria-hidden="true"></svg>
+        <div class="candles" id="candles" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="wish-foot fx3d">
+      <button class="btn btn-yes" id="btnBlow" type="button" data-text="wish.button">blow the candles</button>
+      <p class="wish-msg" id="wishMsg" aria-live="polite"></p>
+      <button class="link-btn" id="btnRelight" type="button" hidden>light them again ↺</button>
+    </div>
+  </section>
+
+  <!-- Finale -->
+  <section class="finale" id="finale" data-chapter="Forever">
+    <canvas class="stars" id="stars" aria-hidden="true"></canvas>
+    <canvas class="finale-fireworks" id="finaleFireworks" aria-hidden="true"></canvas>
+    <div class="finale-inner">
+      <p class="eyebrow eyebrow--light fx3d">forever &amp; always</p>
+      <div class="photo-heart" id="photoHeart"></div>
+      <div class="finale-title-wrap" id="finaleTitleWrap"><h2 class="finale-title script" data-text="finale.title">I love you</h2></div>
+      <p class="finale-line fx3d" data-text="finale.line">today, tomorrow, and every single day after that.</p>
+      <p class="finale-sign fx3d">— <span data-your-name>me</span></p>
+      <div class="fx3d"><button class="btn btn-kiss" id="btnKiss" type="button">send me a kiss 💋</button></div>
+
+      <div class="closing fx3d" id="closing">
+        <p class="closing-title script" id="closingTitle">Happy Monthsary</p>
+        <p class="closing-name script"><span data-her-name>My Love</span></p>
+        <p class="closing-line" data-text="finale.closingLine">here's to every month after this one ♡</p>
+      </div>
+
+      <footer class="footer">
+        <p>made with all my love, for <span data-her-name>you</span> ♡</p>
+        <button class="link-btn" id="btnTop" type="button">back to the beginning ↑</button>
+      </footer>
+    </div>
+  </section>
+</main>
+
+
+<!-- Floating bits -->
+<canvas class="petals" id="petals" aria-hidden="true"></canvas>
+<canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+
+<nav class="rail" id="rail" aria-label="Chapters">
+  <div class="rail-line" aria-hidden="true"><span class="rail-fill" id="railFill"></span></div>
+  <div class="rail-dots" id="railDots"></div>
+</nav>
+
+<div class="mini" id="mini">
+  <div class="mini-label" id="miniLabel"><span class="mini-note">♫</span><span id="miniTitle"></span></div>
+  <button class="mini-btn" id="miniBtn" type="button" aria-label="Play music">
+    <span class="mini-disc"><span class="mini-cover" id="miniCover"></span></span>
+    <svg class="ico-play" viewBox="0 0 24 24"><use href="#i-play"/></svg>
+    <svg class="ico-pause" viewBox="0 0 24 24"><use href="#i-pause"/></svg>
+  </button>
+</div>
+
+<button class="sfx-toggle" id="sfxToggle" type="button" aria-pressed="true" aria-label="Sound effects on">
+  <svg class="ico-sound" viewBox="0 0 24 24"><use href="#i-sound"/></svg>
+  <svg class="ico-mute" viewBox="0 0 24 24"><use href="#i-mute"/></svg>
+</button>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+  <div class="lb-backdrop" data-close></div>
+  <figure class="lb-frame" id="lbFrame">
+    <img class="lb-img" id="lbImg" alt="">
+    <figcaption class="lb-cap" id="lbCap"></figcaption>
+  </figure>
+  <button class="lb-btn lb-prev" id="lbPrev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24"><use href="#i-left"/></svg></button>
+  <button class="lb-btn lb-next" id="lbNext" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24"><use href="#i-right"/></svg></button>
+  <button class="lb-btn lb-close" id="lbClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+  <p class="lb-count" id="lbCount"></p>
+</div>
+
+<div class="fx" id="fx" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<audio id="audio" preload="none" playsinline></audio>
+<audio id="voice" preload="none" playsinline></audio>
+
+<script src="js/config.js"></script>
+<script src="js/musicbox.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/core.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/music.js"></script>
+<script src="js/chapters.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
