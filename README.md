@@ -6,7 +6,7 @@ A little website for her.
 
 ## Your admin page
 
-Everything she sees is set on the admin page, at your link followed by `/admin` (for example `your-name.pages.dev/admin`). You never have to edit the code:
+Everything she sees is set on the admin page, at your link followed by `/admin` (for example `monthsary-web.your-name.workers.dev/admin`). You never have to edit the code:
 
 - **Photos**: pick them from your phone or laptop. They are made smaller automatically, so they load fast on her phone. Add a caption to each one, and choose which part of the photo stays in view.
 - **Songs**: upload mp3 or m4a files (25 MB at most each), pick a cover photo, and add a note or a lyric. The first song starts when she taps "Yes".
@@ -22,28 +22,27 @@ Press **Save** and her page has the changes the next time she opens it.
 
 You choose both codes the first time you open `/admin`. Each code is 4 to 8 digits. They are saved on Cloudflare in scrambled form, never in these files, so they stay secret even though the files are public. Her photos, songs and words are also kept on Cloudflare, and they're only sent to someone who typed her code. After 12 wrong tries, the lock makes that device wait up to 10 minutes before it can try again.
 
-**Forgot a code?** In Cloudflare, open **Storage & databases → Workers KV → monthsary**, find the entry named `auth` and delete it. The next time you open `/admin`, it asks you to make new codes. Her photos, songs and words stay.
+**Forgot a code?** In Cloudflare, open **Storage & databases → Workers KV**, then the storage your Worker uses: it's the one listed next to `LOVE` under **monthsary-web → Bindings**. Find the entry named `auth` and delete it. The next time you open `/admin`, it asks you to make new codes. Her photos, songs and words stay.
 
-## Putting it online (Cloudflare Pages, free)
+## Putting it online (Cloudflare, free)
 
-The admin page needs Cloudflare's small server part (the `functions` folder), so connect the site through GitHub. Don't drag and drop the folder: that way only the pages go up, not the server part.
+The site runs as a Cloudflare **Worker** named `monthsary-web`, connected to this GitHub repository. Each time a change is pushed to GitHub, Cloudflare builds it and puts the new version online by itself. You can follow it in **Workers & Pages → monthsary-web → Deployments**. Her photos, songs and words are not in these files, so updates never touch them.
+
+The first upload also makes the storage for her photos, songs and words. You don't need to create it yourself.
+
+To set it up again from the start (for example on a new Cloudflare account):
 
 1. Make a free account at `dash.cloudflare.com`.
-2. Go to **Workers & Pages → Create → Pages → Connect to Git**, allow access to GitHub, and choose this repository.
-3. Type a project name. It becomes the link: `name.pages.dev`. It has to be new on all of Cloudflare: `monthsary-web` is already taken, so add something of your own. Don't use her full name.
-4. Leave **Framework preset** on *None* and the **Build command** empty. Click **Save and Deploy**.
-5. Create the storage for photos and songs: go to **Storage & databases → Workers KV → Create**, and name it `monthsary`.
-6. Connect it to the site: open your Pages project, then **Settings → Bindings → Add → KV namespace**. For **Variable name**, type `LOVE` in capital letters, choose `monthsary`, and save.
-7. Go to **Deployments**, open the ⋯ menu of the newest one and choose **Retry deployment**.
-8. Open `your-link/admin`, make the two codes, add your photos and songs, and press **Save**.
-9. Open the link on your own phone first and try her code, to check that the photos and songs load.
-
-After that, each time you push a change to GitHub, Cloudflare puts the new version online by itself. Her photos, songs and words are not in these files, so updates never touch them.
+2. Go to **Workers & Pages → Create → Import a repository**, allow access to GitHub, and choose this repository.
+3. Keep the name `monthsary-web` (it has to match the name in `wrangler.jsonc`) and the deploy command `npx wrangler deploy`. Click **Deploy**.
+4. When it's done, open the link Cloudflare shows. It looks like `monthsary-web.your-name.workers.dev`.
+5. Open `your-link/admin` right away, make the two codes, add your photos and songs, and press **Save**. Whoever opens `/admin` first gets to make the codes.
+6. Open the link on your own phone first and try her code, to check that the photos and songs load.
 
 ## Trying it on your computer
 
 - Double-click `index.html`. Any 6 digits open it, and it shows the sample words in `js/config.js`. The admin page doesn't work this way.
-- To try the admin page on your computer too, install Node.js and run `npx wrangler pages dev . --kv LOVE` in this folder. Then open the address it prints.
+- To try the admin page on your computer too, install Node.js and run `npx wrangler dev` in this folder. Then open the address it prints, with `/admin` at the end for the admin page. What you add there stays on your computer.
 
 ## Good to know
 

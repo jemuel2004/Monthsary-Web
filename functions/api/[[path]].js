@@ -1,7 +1,8 @@
 /* ==========================================================================
    For You ♡ — the little server behind your admin page
-   Runs on Cloudflare Pages (Functions). Your photos, songs, words and both
-   codes are kept in a Cloudflare KV namespace bound to this project as "LOVE".
+   Runs on Cloudflare, inside the Worker (see worker/index.js). Your photos,
+   songs, words and both codes are kept in Cloudflare KV storage, connected to
+   the Worker as "LOVE".
    (No need to edit this file.)
    ========================================================================== */
 
