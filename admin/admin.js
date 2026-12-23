@@ -1,0 +1,1040 @@
+/* ==========================================================================
+   For You ♡ — your admin page
+   Change photos, songs, words, sounds and codes. Press Save and it's live
+   on her site. (No need to edit this file.)
+   ========================================================================== */
+(() => {
+  'use strict';
+
+  const DEFAULTS = window.LOVE_CONFIG || {};
+  const API = '/api/';
+  const MAX_FILE = 25 * 1024 * 1024;     // Cloudflare's limit per file
+  const PHOTO_MAX = 1600, THUMB_MAX = 640;
+
+  /* ------------------------------------------------------------------ */
+  /*  little helpers                                                     */
+  /* ------------------------------------------------------------------ */
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clone = v => JSON.parse(JSON.stringify(v == null ? {} : v));
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const get = (o, p) => p.split('.').reduce((v, k) => (v == null ? undefined : v[k]), o);
+  function put(o, p, val) {
+    const ks = p.split('.');
+    const last = ks.pop();
+    const t = ks.reduce((v, k) => (isObj(v[k]) ? v[k] : (v[k] = {})), o);
+    t[last] = val;
+  }
+  function merge(into, from) {
+    Object.keys(from || {}).forEach(k => {
+      const v = from[k];
+      if (v === undefined || v === null) return;
+      if (isObj(v)) merge(isObj(into[k]) ? into[k] : (into[k] = {}), v);
+      else into[k] = v;
+    });
+    return into;
+  }
+  function el(tag, cls, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function btn(text, cls, fn) {
+    const b = el('button', cls, esc(text));
+    b.type = 'button';
+    b.addEventListener('click', fn);
+    return b;
+  }
+  const isMedia = src => /^\/api\/media\//.test(String(src || ''));
+  // paths like "photos/1.jpg" live next to her site, one folder up from here
+  const siteUrl = src => (!src ? '' : /^(https?:|data:|blob:|\/)/i.test(src) ? src : '../' + src);
+  const baseName = n => String(n || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').trim();
+  function autosize(t) {
+    if (!t.scrollHeight) return;          // still folded away
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight + 2, 640) + 'px';
+  }
+
+  let toastT = 0;
+  function toast(msg, kind) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast is-shown' + (kind ? ' is-' + kind : '');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove('is-shown'), kind === 'err' ? 5200 : 3600);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  talking to the little server                                       */
+  /* ------------------------------------------------------------------ */
+  async function call(path, opts = {}) {
+    let r;
+    try {
+      r = await fetch(API + path, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, opts));
+    } catch (_) {
+      return { status: 0, ok: false, j: { error: 'offline' } };
+    }
+    let j = {};
+    try { j = await r.json(); } catch (_) { /* not json */ }
+    return { status: r.status, ok: r.ok && j && j.ok !== false, j: j || {} };
+  }
+  const send = (path, body, method = 'POST') =>
+    call(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+  let uploading = 0;
+  function upload(blob, name, onProgress) {
+    uploading++;
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', API + 'admin/media');
+      x.setRequestHeader('Content-Type', blob.type);
+      x.setRequestHeader('X-Name', encodeURIComponent(String(name || '').slice(0, 90)));
+      x.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      x.onload = () => {
+        let j = null;
+        try { j = JSON.parse(x.responseText); } catch (_) { /* not json */ }
+        if (x.status === 200 && j && j.ok) resolve(j);
+        else reject(new Error(x.status === 401 ? 'locked' : x.status === 413 ? 'too-big' : x.status === 415 ? 'type' : 'failed'));
+      };
+      x.onerror = () => reject(new Error('offline'));
+      x.send(blob);
+    }).finally(() => { uploading--; });
+  }
+
+  function whyFailed(e) {
+    const m = String((e && e.message) || e);
+    if (m === 'too-big') return 'That file is too big. Each file can be 25 MB at most.';
+    if (m === 'offline') return 'No internet connection. Please try again.';
+    if (m === 'locked') return 'You were logged out. Enter your admin code again.';
+    if (m === 'type') return "That kind of file can't be used here.";
+    if (m === 'decode') return "Couldn't open that photo. If it's an iPhone photo (HEIC), save it as a JPG first.";
+    return 'Upload failed. Please try again.';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  photos are made smaller on your phone before they're uploaded      */
+  /* ------------------------------------------------------------------ */
+  async function decodeImage(file) {
+    if (window.createImageBitmap) {
+      try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { /* try the old way */ }
+    }
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { resolve(img); setTimeout(() => URL.revokeObjectURL(url), 2000); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  function drawTo(src, max) {
+    const w0 = src.width, h0 = src.height;
+    const k = Math.min(1, max / Math.max(w0, h0));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w0 * k));
+    c.height = Math.max(1, Math.round(h0 * k));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  const toJpeg = (c, q) => new Promise((resolve, reject) =>
+    c.toBlob(b => (b ? resolve(b) : reject(new Error('decode'))), 'image/jpeg', q));
+
+  async function preparePhoto(file) {
+    if (file.type && !/^image\//.test(file.type)) throw new Error('type');
+    const img = await decodeImage(file);
+    if (!img.width) throw new Error('decode');
+    const big = drawTo(img, PHOTO_MAX);
+    if (img.close) img.close();
+    const small = drawTo(big, THUMB_MAX);
+    const [full, thumb] = await Promise.all([toJpeg(big, 0.86), toJpeg(small, 0.82)]);
+    big.width = big.height = small.width = small.height = 0;      // phones like their memory back
+    return { full, thumb };
+  }
+
+  const AUDIO_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', flac: 'audio/flac' };
+  function audioBlob(file) {
+    if (file.size > MAX_FILE) throw new Error('too-big');
+    const ext = ((/\.([a-z0-9]+)$/i.exec(file.name) || [])[1] || '').toLowerCase();
+    let type = /^audio\//.test(file.type) ? file.type : AUDIO_TYPES[ext];
+    if (!type) throw new Error('type');
+    return type === file.type ? file : new Blob([file], { type });
+  }
+
+  function pickFiles(accept, multiple) {
+    return new Promise(resolve => {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = accept;
+      inp.multiple = !!multiple;
+      inp.hidden = true;
+      document.body.appendChild(inp);
+      const done = files => { resolve(files); inp.remove(); };
+      inp.addEventListener('change', () => done(Array.from(inp.files || [])), { once: true });
+      inp.addEventListener('cancel', () => done([]), { once: true });
+      inp.click();
+    });
+  }
+
+  function progress(host, text) {
+    const p = el('div', 'progress', `<i></i>${text ? `<span>${esc(text)}</span>` : ''}`);
+    host.appendChild(p);
+    return { set: k => { $('i', p).style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; }, remove: () => p.remove() };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  screens                                                            */
+  /* ------------------------------------------------------------------ */
+  const SCREENS = ['Loading', 'Local', 'NoServer', 'NoKv', 'Setup', 'Login', 'Error'];
+  function show(name) {
+    SCREENS.forEach(s => { $('#screen' + s).hidden = s !== name; });
+    const ed = name === 'Editor';
+    $('#editor').hidden = !ed;
+    $('#saveBtn').hidden = !ed;
+    $('#menuBtn').hidden = !ed;
+    $('#status').hidden = !ed;
+    if (name === 'Login') setTimeout(() => $('#loginCode').focus(), 60);
+    if (name === 'Setup') setTimeout(() => $('#setupAdmin').focus(), 60);
+  }
+  function fail(text) {
+    $('#errorText').textContent = text;
+    show('Error');
+  }
+
+  let data = null;            // everything you can change
+  let dirty = false, saving = false, resume = false;
+
+  async function boot() {
+    if (!/^https?:$/.test(location.protocol)) return show('Local');
+    const h = await call('hello');
+    if (h.status === 0) return fail("Can't reach your site right now. Check your internet and try again.");
+    if (!h.j || h.j.api !== 1) return show('NoServer');
+    if (!h.j.kv) return show('NoKv');
+    if (!h.j.ready) return show('Setup');
+    const me = await call('admin/me');
+    if (me.j && me.j.admin) return openEditor();
+    show('Login');
+  }
+
+  async function openEditor() {
+    show('Loading');
+    const r = await call('admin/content');
+    if (r.status === 401) return show('Login');
+    if (!r.ok) return fail("Couldn't load your saved things. Please try again.");
+    data = merge(clone(DEFAULTS), r.j.content || {});
+    delete data.previewCode;
+    render();
+    show('Editor');
+    setDirty(false);
+  }
+
+  function relogin() {
+    resume = true;
+    show('Login');
+  }
+
+  $('#setupForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = $('#setupAdmin').value.trim(), c = $('#setupClient').value.trim();
+    const msg = $('#setupMsg');
+    if (!/^\d{4,8}$/.test(a) || !/^\d{4,8}$/.test(c)) { msg.textContent = 'Each code needs 4 to 8 numbers.'; return; }
+    if (a === c) { msg.textContent = 'The two codes need to be different.'; return; }
+    msg.textContent = '';
+    const r = await send('admin/setup', { admin: a, client: c });
+    if (r.ok) { toast('Codes saved ♡ Remember them!', 'ok'); openEditor(); return; }
+    if (r.j.error === 'already') { show('Login'); $('#loginMsg').textContent = 'Your codes were already made. Enter your admin code.'; return; }
+    msg.textContent = r.status === 0 ? 'No internet connection.' : 'Something went wrong. Please try again.';
+  });
+
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const code = $('#loginCode').value.trim();
+    const msg = $('#loginMsg');
+    msg.textContent = '';
+    const r = await send('unlock', { code });
+    if (r.ok && r.j.role === 'admin') {
+      $('#loginCode').value = '';
+      if (resume && data) {
+        resume = false;
+        show('Editor');
+        toast(dirty ? "You're back ♡ Press Save to keep your changes." : "You're back ♡");
+        return;
+      }
+      openEditor();
+      return;
+    }
+    if (r.ok && r.j.role === 'client') msg.textContent = "That's her code ♡ Use your admin code here.";
+    else if (r.status === 429) msg.textContent = 'Too many tries. Please wait a few minutes.';
+    else if (r.status === 0) msg.textContent = 'No internet connection.';
+    else msg.textContent = "That's not your admin code.";
+  });
+
+  /* ------------------------------------------------------------------ */
+  /*  saving                                                             */
+  /* ------------------------------------------------------------------ */
+  function setDirty(on) {
+    dirty = on;
+    $('#saveBtn').disabled = !on || saving;
+    const s = $('#status');
+    s.textContent = saving ? 'Saving…' : on ? 'Not saved yet' : 'All saved ♡';
+    s.classList.toggle('is-dirty', on && !saving);
+  }
+  const changed = () => setDirty(true);
+
+  async function save() {
+    if (!data || saving || !dirty) return;
+    if (uploading > 0) { toast('Wait for the uploads to finish, then Save ♡'); return; }
+    saving = true;
+    setDirty(true);
+    const r = await call('admin/content', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+    });
+    saving = false;
+    if (r.ok) {
+      setDirty(false);
+      toast('Saved! She will see it the next time she opens the site ♡', 'ok');
+      return;
+    }
+    setDirty(true);
+    if (r.status === 401) { relogin(); toast('Enter your admin code again, then press Save.'); return; }
+    toast(r.status === 0 ? "No internet. Your changes are still here, so press Save again in a moment." : 'Saving failed. Please try again.', 'err');
+  }
+  $('#saveBtn').addEventListener('click', save);
+  addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+  });
+  addEventListener('beforeunload', e => {
+    if (dirty || uploading > 0) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* ---------- the ⋯ menu ---------- */
+  const menu = $('#menu');
+  function toggleMenu(on) {
+    const open = on == null ? menu.hidden : on;
+    menu.hidden = !open;
+    $('#menuBtn').setAttribute('aria-expanded', String(open));
+  }
+  $('#menuBtn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
+  document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) toggleMenu(false); });
+  $('#copyLink').addEventListener('click', async () => {
+    const link = location.origin + '/';
+    toggleMenu(false);
+    try { await navigator.clipboard.writeText(link); toast('Her link is copied ♡ ' + link); }
+    catch (_) { prompt('Her link:', link); }
+  });
+  $('#logoutBtn').addEventListener('click', async () => {
+    if (dirty && !confirm("You have changes that aren't saved. Log out anyway?")) return;
+    dirty = false;
+    await send('logout', {});
+    location.reload();
+  });
+
+  /* ------------------------------------------------------------------ */
+  /*  what you can change                                                */
+  /* ------------------------------------------------------------------ */
+  const SOUND_LABELS = {
+    tap: 'Keypad buttons', wrong: 'Wrong code', unlock: 'Right code', heartbeat: 'The glowing heart beating',
+    boing: 'The "No" button running away', envelope: 'The seal cracking', unfold: 'The letter unfolding',
+    sparkle: '"Happy Monthsary" appearing', whoosh: 'Moving to a new chapter', photo: 'Opening a photo',
+    flip: 'Reason cards turning', kiss: 'The kiss button', blow: 'Blowing out the candles', wish: 'Wish granted',
+    fireworks: 'Fireworks'
+  };
+
+  const SECTIONS = [
+    { id: 'photos', icon: '📸', title: 'Photos', open: true,
+      hint: 'They fill the 3D photo walk, the photo wall and the heart made of photos. Between 6 and 20 looks lovely. Photos are made smaller before uploading, so they load fast on her phone.',
+      fields: [{ type: 'photos' }] },
+    { id: 'songs', icon: '🎶', title: 'Songs', open: true,
+      hint: 'The first song starts when she taps "Yes" on the envelope. mp3 or m4a, 25 MB at most each.',
+      fields: [{ type: 'songs' }, { type: 'text', path: 'music.subtitle', label: 'Line under the music title' }] },
+    { id: 'names', icon: '💕', title: 'Names & your date', short: 'Names',
+      fields: [
+        { type: 'text', path: 'herName', label: 'Her name or nickname' },
+        { type: 'text', path: 'yourName', label: 'Your name', help: 'It signs the letter.' },
+        { type: 'date', path: 'startDate', label: 'The day your story began', help: 'It runs the "Together for" clock and the countdown to your next monthsary.' }
+      ] },
+    { id: 'greeting', icon: '🎉', title: 'Happy Monthsary greeting', short: 'Greeting',
+      fields: [
+        { type: 'text', path: 'hero.eyebrow', label: 'Small line above the title' },
+        { type: 'text', path: 'hero.title', label: 'Big title', help: 'The first word is written in script, the rest in big letters.' },
+        { type: 'textarea', path: 'hero.line', label: 'Line under the title' },
+        { type: 'text', path: 'hero.scrollHint', label: 'Scroll hint' },
+        { type: 'text', path: 'together.title', label: 'Title above the clock' }
+      ] },
+    { id: 'story', icon: '📖', title: 'Our story', short: 'Story',
+      fields: [
+        { type: 'text', path: 'story.title', label: 'Title' },
+        { type: 'text', path: 'story.subtitle', label: 'Subtitle' },
+        { type: 'list', path: 'timeline', label: 'Moments', item: 'Moment', blank: { date: '', title: '', text: '' },
+          fields: [
+            { type: 'text', path: 'date', label: 'Date', help: 'Any words, or "start" for your start date, or "today".' },
+            { type: 'text', path: 'title', label: 'Title' },
+            { type: 'textarea', path: 'text', label: 'What happened' },
+            { type: 'photoPick', path: 'photo', label: 'Photo (optional)', none: 'No photo' }
+          ] }
+      ] },
+    { id: 'letter', icon: '💌', title: 'Love letter', short: 'Letter',
+      fields: [
+        { type: 'text', path: 'letter.date', label: 'Date', help: 'Leave it empty to show the day she opens it.' },
+        { type: 'text', path: 'letter.greeting', label: 'Greeting' },
+        { type: 'strings', path: 'letter.paragraphs', label: 'Paragraphs', item: 'paragraph', textarea: true },
+        { type: 'text', path: 'letter.closing', label: 'Closing' },
+        { type: 'textarea', path: 'letter.ps', label: 'P.S.' },
+        { type: 'audio', path: 'letter.voice', label: 'Your voice reading it (optional)', help: 'Record it with your phone\'s voice recorder and upload it. A button appears above the letter.' },
+        { type: 'text', path: 'letter.voiceLabel', label: 'Text on that button' }
+      ] },
+    { id: 'titles', icon: '🖼️', title: 'Photo chapter titles', short: 'Titles',
+      fields: [
+        { type: 'text', path: 'gallery.title', label: 'Photo walk title' },
+        { type: 'text', path: 'gallery.subtitle', label: 'Photo walk subtitle' },
+        { type: 'text', path: 'gallery.wallTitle', label: 'Photo wall title' }
+      ] },
+    { id: 'reasons', icon: '💗', title: 'Reasons I love you', short: 'Reasons',
+      fields: [
+        { type: 'strings', path: 'reasons', label: 'Reasons (one card each)', item: 'reason', textarea: true },
+        { type: 'textarea', path: 'reasonsEnding', label: 'After the last card' }
+      ] },
+    { id: 'wish', icon: '🎂', title: 'Make a wish', short: 'Wish',
+      fields: [
+        { type: 'text', path: 'wish.title', label: 'Title' },
+        { type: 'textarea', path: 'wish.subtitle', label: 'Subtitle' },
+        { type: 'number', path: 'wish.candles', label: 'Candles', help: '1 to 9', min: 1, max: 9 },
+        { type: 'text', path: 'wish.button', label: 'Button text' },
+        { type: 'text', path: 'wish.granted', label: 'After she blows' },
+        { type: 'text', path: 'wish.grantedLine', label: 'Small line after that' }
+      ] },
+    { id: 'finale', icon: '✨', title: 'The ending', short: 'Ending',
+      fields: [
+        { type: 'text', path: 'finale.title', label: 'Title' },
+        { type: 'textarea', path: 'finale.line', label: 'Line under it' },
+        { type: 'strings', path: 'finale.kissMessages', label: 'Messages when she taps the kiss button', item: 'message' },
+        { type: 'audio', path: 'finale.kissVoice', label: 'Your voice for the kiss button (optional)', help: 'For example you saying "I love you".' },
+        { type: 'text', path: 'finale.closingTitle', label: 'Last title' },
+        { type: 'text', path: 'finale.closingLine', label: 'Last line' }
+      ] },
+    { id: 'lock', icon: '🔒', title: 'Lock & envelope words', short: 'Lock',
+      hint: 'These show before she types her code, so keep anything private out of them.',
+      fields: [
+        { type: 'text', path: 'lock.eyebrow', label: 'Small line on the lock' },
+        { type: 'text', path: 'lock.title', label: 'Lock title' },
+        { type: 'textarea', path: 'lock.subtitle', label: 'Lock subtitle' },
+        { type: 'text', path: 'passwordHint', label: 'Hint for her code', help: 'Shows after 3 wrong tries, or when she taps "need a little hint?". Leave empty for no hint.' },
+        { type: 'text', path: 'lock.successMessage', label: 'When her code is right' },
+        { type: 'strings', path: 'lock.wrongMessages', label: 'When her code is wrong', item: 'message' },
+        { type: 'heading', label: 'The envelope' },
+        { type: 'text', path: 'envelope.eyebrow', label: 'Small line above her name' },
+        { type: 'text', path: 'envelope.question', label: 'The question' },
+        { type: 'strings', path: 'envelope.noTexts', label: 'What the "No" button says each time', item: 'text' },
+        { type: 'strings', path: 'envelope.teases', label: 'Teasing messages when she taps "No"', item: 'message' }
+      ] },
+    { id: 'sounds', icon: '🔊', title: 'Sound effects', short: 'Sounds',
+      hint: 'Built-in = the site\'s own soft sound. My sound = upload a short sound (under 2 seconds is best). Off = silent.',
+      fields: [
+        { type: 'toggle', path: 'sounds.enabled', label: 'Sound effects on when she opens it' },
+        { type: 'range', path: 'sounds.volume', label: 'Volume', min: 0, max: 1, step: 0.05, dflt: 0.7 },
+        ...Object.keys(SOUND_LABELS).map(n => ({ type: 'sound', path: 'sounds.' + n, label: SOUND_LABELS[n] }))
+      ] },
+    { id: 'codes', icon: '🔑', title: 'Codes', fields: [{ type: 'codes' }] }
+  ];
+
+  function render() {
+    const host = $('#sections'), chips = $('#chips');
+    host.innerHTML = '';
+    chips.innerHTML = '';
+    pickers.length = 0;
+    SECTIONS.forEach(s => {
+      const d = el('details', 'sec card');
+      d.id = 'sec-' + s.id;
+      d.open = !!s.open;
+      d.innerHTML = `<summary><span class="sec-icon" aria-hidden="true">${s.icon}</span><span class="sec-title">${esc(s.title)}</span><span class="sec-arrow" aria-hidden="true"></span></summary>`;
+      const body = el('div', 'sec-body');
+      if (s.hint) body.appendChild(el('p', 'sec-hint', esc(s.hint)));
+      s.fields.forEach(f => body.appendChild(field(f, data)));
+      d.appendChild(body);
+      d.addEventListener('toggle', () => { if (d.open) $$('textarea', d).forEach(autosize); });
+      host.appendChild(d);
+      chips.appendChild(btn(`${s.icon} ${s.short || s.title}`, 'chip', () => {
+        d.open = true;
+        requestAnimationFrame(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }));
+    });
+    requestAnimationFrame(() => $$('textarea', host).forEach(autosize));
+  }
+
+  function field(def, root) {
+    switch (def.type) {
+      case 'text': case 'textarea': case 'date': return textField(def, root);
+      case 'number': return numberField(def, root);
+      case 'toggle': return toggleField(def, root);
+      case 'range': return rangeField(def, root);
+      case 'strings': return stringsField(def, root);
+      case 'list': return listField(def, root);
+      case 'photos': return photosField();
+      case 'songs': return songsField();
+      case 'photoPick': return photoPickField(def, root);
+      case 'audio': return audioField(def, root);
+      case 'sound': return soundField(def, root);
+      case 'codes': return codesField();
+      case 'heading': return el('h3', 'f-heading', esc(def.label));
+      default: return el('div');
+    }
+  }
+
+  const labelHtml = def => `<span class="f-label">${esc(def.label || '')}</span>${def.help ? `<span class="f-help">${esc(def.help)}</span>` : ''}`;
+
+  function textField(def, root) {
+    const wrap = el('label', 'field', labelHtml(def));
+    const multi = def.type === 'textarea';
+    const input = el(multi ? 'textarea' : 'input', 'f-input');
+    if (multi) input.rows = 2;
+    else input.type = def.type === 'date' ? 'date' : 'text';
+    const v = get(root, def.path);
+    input.value = v == null ? '' : String(v);
+    input.addEventListener('input', () => {
+      put(root, def.path, input.value);
+      changed();
+      if (multi) autosize(input);
+    });
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function numberField(def, root) {
+    const wrap = el('label', 'field', labelHtml(def));
+    const input = el('input', 'f-input f-num');
+    input.type = 'number';
+    input.min = def.min;
+    input.max = def.max;
+    input.inputMode = 'numeric';
+    const v = get(root, def.path);
+    input.value = v == null ? '' : v;
+    input.addEventListener('input', () => {
+      const n = Math.round(+input.value);
+      if (!input.value || !isFinite(n)) return;
+      put(root, def.path, Math.max(def.min, Math.min(def.max, n)));
+      changed();
+    });
+    input.addEventListener('blur', () => { input.value = get(root, def.path); });
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function toggleField(def, root) {
+    const wrap = el('label', 'field f-toggle', `<input type="checkbox"><span class="switch" aria-hidden="true"></span><span>${labelHtml(def)}</span>`);
+    const cb = $('input', wrap);
+    cb.checked = get(root, def.path) !== false;
+    cb.addEventListener('change', () => { put(root, def.path, cb.checked); changed(); });
+    return wrap;
+  }
+
+  function rangeField(def, root) {
+    const wrap = el('label', 'field', labelHtml(def));
+    const row = el('div', 'f-range');
+    const input = el('input');
+    input.type = 'range';
+    input.min = def.min;
+    input.max = def.max;
+    input.step = def.step;
+    const v = get(root, def.path);
+    input.value = v == null ? def.dflt : v;
+    const out = el('span', 'f-range-out');
+    const showV = () => { out.textContent = Math.round(input.value * 100) + '%'; };
+    showV();
+    input.addEventListener('input', () => { put(root, def.path, +input.value); showV(); changed(); });
+    row.append(input, out);
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  // ↑ ↓ ✕ for anything in a list
+  function tools(arr, i, redraw, o = {}) {
+    const box = el('div', 'tools');
+    const mk = (text, title, fn, off) => {
+      const b = btn(text, 'tool', fn);
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.disabled = !!off;
+      box.appendChild(b);
+    };
+    mk(o.sideways ? '‹' : '↑', o.sideways ? 'Move left' : 'Move up', () => {
+      [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+      changed();
+      redraw();
+    }, i === 0);
+    mk(o.sideways ? '›' : '↓', o.sideways ? 'Move right' : 'Move down', () => {
+      [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+      changed();
+      redraw();
+    }, i === arr.length - 1);
+    mk('✕', 'Remove', () => {
+      if (o.confirm && !confirm(o.confirm)) return;
+      const [gone] = arr.splice(i, 1);
+      if (o.onRemove) o.onRemove(gone);
+      changed();
+      redraw();
+    });
+    return box;
+  }
+
+  function listOf(root, path) {
+    let a = get(root, path);
+    if (!Array.isArray(a)) { a = []; put(root, path, a); }
+    return a;
+  }
+
+  function stringsField(def, root) {
+    const box = el('div', 'field', labelHtml(def));
+    const list = el('div', 'str-list');
+    const add = btn('+ Add ' + (def.item || 'line'), 'btn btn-soft btn-sm', () => {
+      listOf(root, def.path).push('');
+      changed();
+      draw();
+      const all = $$('.f-input', list);
+      if (all.length) all[all.length - 1].focus();
+    });
+    function draw() {
+      const arr = listOf(root, def.path);
+      list.innerHTML = '';
+      arr.forEach((s, i) => {
+        const row = el('div', 'str-row');
+        const t = el(def.textarea ? 'textarea' : 'input', 'f-input');
+        if (def.textarea) t.rows = 2; else t.type = 'text';
+        t.value = s == null ? '' : String(s);
+        t.setAttribute('aria-label', `${def.item || 'line'} ${i + 1}`);
+        t.addEventListener('input', () => {
+          arr[i] = t.value;
+          changed();
+          if (def.textarea) autosize(t);
+        });
+        row.append(el('span', 'str-num', String(i + 1)), t, tools(arr, i, draw));
+        list.appendChild(row);
+      });
+      requestAnimationFrame(() => $$('textarea', list).forEach(autosize));
+    }
+    draw();
+    box.append(list, add);
+    return box;
+  }
+
+  function listField(def, root) {
+    const box = el('div', 'field', labelHtml(def));
+    const list = el('div', 'obj-list');
+    const add = btn('+ Add ' + (def.item || 'item').toLowerCase(), 'btn btn-soft btn-sm', () => {
+      listOf(root, def.path).push(clone(def.blank || {}));
+      changed();
+      draw();
+    });
+    function draw() {
+      const arr = listOf(root, def.path);
+      list.innerHTML = '';
+      arr.forEach((item, i) => {
+        if (!isObj(item)) arr[i] = item = {};
+        const card = el('div', 'obj-card');
+        const head = el('div', 'obj-head', `<span class="obj-num">${esc(def.item || 'Item')} ${i + 1}</span>`);
+        head.appendChild(tools(arr, i, draw, { confirm: 'Remove this ' + (def.item || 'item').toLowerCase() + '?' }));
+        card.appendChild(head);
+        def.fields.forEach(f => card.appendChild(field(f, item)));
+        list.appendChild(card);
+      });
+      requestAnimationFrame(() => $$('textarea', list).forEach(autosize));
+    }
+    draw();
+    box.append(list, add);
+    return box;
+  }
+
+  /* ---------- choosing one of your photos (timeline, song covers) ---------- */
+  const pickers = [];
+  function refreshPickers() {
+    for (let i = pickers.length - 1; i >= 0; i--) {
+      if (pickers[i].strip.isConnected) pickers[i].draw();
+      else pickers.splice(i, 1);
+    }
+  }
+  function photoPickField(def, root) {
+    const wrap = el('div', 'field', labelHtml(def));
+    const strip = el('div', 'pick-strip');
+    wrap.appendChild(strip);
+    function draw() {
+      const cur = String(get(root, def.path) || '');
+      const photos = data.photos || [];
+      strip.innerHTML = '';
+      strip.appendChild(btn(def.none || 'None', 'pick pick-none' + (cur ? '' : ' is-on'), () => {
+        put(root, def.path, '');
+        changed();
+        draw();
+      }));
+      const opts = photos.map(p => p.src);
+      if (cur && !opts.includes(cur)) opts.unshift(cur);       // something chosen in js/config.js
+      opts.forEach((src, i) => {
+        const p = photos.find(x => x.src === src);
+        const b = btn('', 'pick' + (src === cur ? ' is-on' : ''), () => {
+          put(root, def.path, src);
+          changed();
+          draw();
+        });
+        b.setAttribute('aria-label', p ? `Photo ${photos.indexOf(p) + 1}` : src);
+        const img = el('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.src = siteUrl((p && p.thumb) || src);
+        img.onerror = () => { img.remove(); b.classList.add('is-missing'); b.textContent = String(i + 1); };
+        b.appendChild(img);
+        strip.appendChild(b);
+      });
+    }
+    draw();
+    pickers.push({ strip, draw });
+    return wrap;
+  }
+
+  // a replaced or removed photo updates the covers and the timeline too
+  function swapPhoto(oldSrc, newSrc) {
+    (data.songs || []).forEach(s => { if (s && s.cover === oldSrc) s.cover = newSrc; });
+    (data.timeline || []).forEach(t => { if (t && t.photo === oldSrc) t.photo = newSrc; });
+    refreshPickers();
+  }
+
+  /* ---------- photos ---------- */
+  function photosField() {
+    const wrap = el('div', 'photos');
+    const top = el('div', 'ph-top');
+    const count = el('span', 'ph-count');
+    top.append(count, btn('+ Add photos', 'btn btn-primary', () => choose()));
+    const grid = el('div', 'ph-grid');
+    wrap.append(top, grid);
+    const busy = [];
+
+    function draw() {
+      const list = data.photos || (data.photos = []);
+      grid.innerHTML = '';
+      list.forEach((p, i) => grid.appendChild(card(p, i)));
+      busy.forEach(b => grid.appendChild(b.el));
+      const addTile = btn('', 'ph-add', () => choose());
+      addTile.innerHTML = '<span aria-hidden="true">+</span>Add photos';
+      grid.appendChild(addTile);
+      count.textContent = list.length === 1 ? '1 photo' : `${list.length} photos`;
+      refreshPickers();
+    }
+
+    function card(p, i) {
+      const c = el('div', 'ph-card');
+      const sample = !isMedia(p.src);
+      c.innerHTML = `
+        <div class="ph-img"><span class="ph-num">${i + 1}</span>${sample ? '<span class="ph-sample">sample · replace me</span>' : ''}</div>
+        <textarea class="f-input ph-cap" rows="2" placeholder="a little caption…" aria-label="Caption for photo ${i + 1}"></textarea>
+        <label class="ph-pos"><span>Keep in view</span><select class="f-input"><option value="">Middle</option><option value="top">Top (faces)</option><option value="bottom">Bottom</option></select></label>`;
+      const img = el('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = siteUrl(p.thumb || p.src);
+      img.onerror = () => { img.remove(); c.classList.add('is-missing'); };
+      $('.ph-img', c).prepend(img);
+      const cap = $('.ph-cap', c);
+      cap.value = p.caption || '';
+      cap.addEventListener('input', () => { p.caption = cap.value; changed(); autosize(cap); });
+      const pos = $('select', c);
+      pos.value = /^(top|bottom)$/.test(p.position) ? p.position : '';
+      pos.addEventListener('change', () => {
+        if (pos.value) p.position = pos.value; else delete p.position;
+        changed();
+      });
+      const row = el('div', 'ph-tools');
+      row.appendChild(btn('Replace', 'btn btn-soft btn-sm', () => choose(i)));
+      row.appendChild(tools(data.photos, i, draw, {
+        sideways: true, confirm: 'Remove this photo?', onRemove: gone => swapPhoto(gone.src, '')
+      }));
+      c.appendChild(row);
+      return c;
+    }
+
+    function choose(at) {
+      pickFiles('image/*', at == null).then(files => addFiles(files, at));
+    }
+
+    async function addFiles(files, at) {
+      if (!files.length) return;
+      const jobs = files.map(f => {
+        const b = { el: el('div', 'ph-card is-busy', `<div class="ph-img"><span class="ph-busy-txt">${esc(f.name || 'photo')}</span></div>`) };
+        const bar = progress($('.ph-img', b.el));
+        b.set = bar.set;
+        return { f, b };
+      });
+      if (at == null) jobs.forEach(j => busy.push(j.b));
+      else { busy.push(jobs[0].b); }
+      draw();
+      let added = 0;
+      for (const { f, b } of jobs) {
+        try {
+          b.set(0.04);
+          const { full, thumb } = await preparePhoto(f);
+          b.set(0.12);
+          const [big, small] = await Promise.all([
+            upload(full, f.name, k => b.set(0.12 + k * 0.84)),
+            upload(thumb, 'small ' + f.name)
+          ]);
+          if (at != null && data.photos[at]) {
+            const p = data.photos[at];
+            const old = p.src;
+            p.src = big.url;
+            p.thumb = small.url;
+            swapPhoto(old, big.url);
+          } else {
+            data.photos.push({ src: big.url, thumb: small.url, caption: '' });
+          }
+          added++;
+          changed();
+        } catch (e) {
+          toast(whyFailed(e), 'err');
+          if (e && e.message === 'locked') relogin();
+        }
+        const k = busy.indexOf(b);
+        if (k >= 0) busy.splice(k, 1);
+        draw();
+      }
+      if (added) toast(at != null ? 'Photo replaced ♡ Remember to Save.' : `${added} photo${added > 1 ? 's' : ''} added ♡ Write captions, then Save.`, 'ok');
+    }
+
+    draw();
+    return wrap;
+  }
+
+  /* ---------- songs ---------- */
+  const isBox = s => /^(musicbox|built-?in)$/i.test(String((s && s.src) || '').trim());
+  function songsField() {
+    const wrap = el('div', 'songs');
+    const list = el('div', 'song-list');
+    const addBox = btn('+ Add the music box', 'btn btn-soft', () => {
+      data.songs.push({ title: 'A Little Lullaby', artist: 'music box ♡', src: 'musicbox', cover: '', note: 'a tiny melody, just for you', lyric: '' });
+      changed();
+      draw();
+    });
+    const actions = el('div', 'song-actions');
+    actions.append(btn('+ Add a song', 'btn btn-primary', () => choose()), addBox);
+    wrap.append(list, actions);
+    const busy = [];
+
+    function draw() {
+      const songs = data.songs || (data.songs = []);
+      list.innerHTML = '';
+      songs.forEach((s, i) => list.appendChild(card(s, i)));
+      busy.forEach(b => list.appendChild(b.el));
+      addBox.hidden = songs.some(isBox);
+      if (!songs.length && !busy.length) list.appendChild(el('p', 'muted', 'No songs yet. Add one below ♫'));
+    }
+
+    function card(s, i) {
+      const c = el('div', 'song-card');
+      const ok = isMedia(s.src) || isBox(s);
+      const fileTxt = isBox(s) ? '♫ Built-in music box (no file needed)'
+        : isMedia(s.src) ? '✓ Song uploaded'
+          : `✗ No song file yet${s.src ? ` <span class="muted">(${esc(s.src)})</span>` : ''}`;
+      c.innerHTML = `
+        <div class="obj-head"><span class="obj-num">${i === 0 ? '▶ Plays first' : 'Song ' + (i + 1)}</span></div>
+        <div class="two">
+          <label class="field"><span class="f-label">Title</span><input class="f-input" data-k="title"></label>
+          <label class="field"><span class="f-label">Artist</span><input class="f-input" data-k="artist"></label>
+        </div>
+        <div class="song-file ${ok ? 'is-ok' : 'is-missing'}"><span class="song-file-txt">${fileTxt}</span></div>
+        <label class="field"><span class="f-label">A note for her</span><input class="f-input" data-k="note"></label>
+        <label class="field"><span class="f-label">A line from the song (optional)</span><input class="f-input" data-k="lyric"></label>`;
+      $$('[data-k]', c).forEach(inp => {
+        const k = inp.dataset.k;
+        inp.value = s[k] || '';
+        inp.addEventListener('input', () => { s[k] = inp.value; changed(); });
+      });
+      const fileRow = $('.song-file', c);
+      if (isMedia(s.src)) {
+        const a = el('audio');
+        a.controls = true;
+        a.preload = 'none';
+        a.src = s.src;
+        fileRow.appendChild(a);
+      }
+      fileRow.appendChild(btn(isMedia(s.src) ? 'Replace song' : isBox(s) ? 'Use my own song instead' : 'Choose song file', 'btn btn-soft btn-sm', () => choose(i)));
+      c.appendChild(photoPickField({ label: 'Cover photo', path: 'cover', none: 'Auto' }, s));
+      $('.obj-head', c).appendChild(tools(data.songs, i, draw, { confirm: 'Remove this song?' }));
+      return c;
+    }
+
+    function choose(at) {
+      pickFiles('audio/*,.mp3,.m4a,.aac,.wav,.ogg', at == null).then(files => addFiles(files, at));
+    }
+
+    async function addFiles(files, at) {
+      for (const f of files) {
+        let blob;
+        try { blob = audioBlob(f); } catch (e) { toast(whyFailed(e), 'err'); continue; }
+        const b = { el: el('div', 'song-card is-busy', `<span class="muted">Uploading ${esc(f.name)}…</span>`) };
+        b.set = progress(b.el).set;
+        busy.push(b);
+        draw();
+        try {
+          const r = await upload(blob, f.name, b.set);
+          if (at != null && data.songs[at]) {
+            const s = data.songs[at];
+            const wasBox = isBox(s);
+            s.src = r.url;
+            if (wasBox || !s.title) {          // the music box's name doesn't fit a real song
+              s.title = baseName(f.name) || 'Our song';
+              if (wasBox) s.artist = '';
+            }
+          } else {
+            data.songs.push({ title: baseName(f.name) || 'Our song', artist: '', src: r.url, cover: '', note: '', lyric: '' });
+          }
+          changed();
+          toast('Song added ♡ Remember to Save.', 'ok');
+        } catch (e) {
+          toast(whyFailed(e), 'err');
+          if (e && e.message === 'locked') relogin();
+        }
+        busy.splice(busy.indexOf(b), 1);
+        draw();
+      }
+    }
+
+    draw();
+    return wrap;
+  }
+
+  /* ---------- your voice ---------- */
+  function audioField(def, root) {
+    const wrap = el('div', 'field', labelHtml(def));
+    const box = el('div', 'audio-box');
+    wrap.appendChild(box);
+    function draw() {
+      const v = get(root, def.path) || '';
+      box.innerHTML = '';
+      if (v) {
+        const a = el('audio');
+        a.controls = true;
+        a.preload = 'none';
+        a.src = siteUrl(v);
+        const row = el('div', 'row');
+        row.append(btn('Replace', 'btn btn-soft btn-sm', choose), btn('Remove', 'btn btn-soft btn-sm', () => {
+          put(root, def.path, '');
+          changed();
+          draw();
+        }));
+        box.append(a, row);
+      } else {
+        box.appendChild(btn('🎙️ Upload a recording', 'btn btn-soft', choose));
+      }
+    }
+    function choose() {
+      pickFiles('audio/*,.mp3,.m4a,.aac,.wav,.ogg', false).then(async ([f]) => {
+        if (!f) return;
+        let blob;
+        try { blob = audioBlob(f); } catch (e) { toast(whyFailed(e), 'err'); return; }
+        const bar = progress(box, 'Uploading…');
+        try {
+          const r = await upload(blob, f.name, bar.set);
+          put(root, def.path, r.url);
+          changed();
+          draw();
+          toast('Your voice is added ♡ Remember to Save.', 'ok');
+        } catch (e) {
+          bar.remove();
+          toast(whyFailed(e), 'err');
+          if (e && e.message === 'locked') relogin();
+        }
+      });
+    }
+    draw();
+    return wrap;
+  }
+
+  /* ---------- sound effects ---------- */
+  function soundField(def, root) {
+    const name = def.path.split('.').pop();
+    const row = el('div', 'snd', `<span class="snd-label">${esc(def.label)}</span><div class="seg" role="group" aria-label="${esc(def.label)}"></div>`);
+    const seg = $('.seg', row);
+    const play = btn('▶', 'tool snd-play', () => {
+      const v = value();
+      if (v === 'built-in') { if (window.SFX && window.SFX.preview) window.SFX.preview(name); }
+      else if (v) {
+        const a = new Audio(siteUrl(v));
+        a.volume = 0.8;
+        a.play().catch(() => toast("Couldn't play that sound.", 'err'));
+      }
+    });
+    play.setAttribute('aria-label', 'Listen');
+    row.appendChild(play);
+    function value() {
+      const v = get(root, def.path);
+      if (v === undefined || v === null || v === true || /^(built-?in|default)$/i.test(String(v).trim())) return 'built-in';
+      if (v === false) return '';
+      return String(v).trim();
+    }
+    function draw() {
+      const v = value();
+      const mine = !!v && v !== 'built-in';
+      seg.innerHTML = '';
+      seg.appendChild(btn('Built-in', 'seg-btn' + (v === 'built-in' ? ' is-on' : ''), () => { put(root, def.path, 'built-in'); changed(); draw(); }));
+      seg.appendChild(btn('Off', 'seg-btn' + (v === '' ? ' is-on' : ''), () => { put(root, def.path, ''); changed(); draw(); }));
+      seg.appendChild(btn(mine ? 'My sound ✓' : 'My sound…', 'seg-btn' + (mine ? ' is-on' : ''), choose));
+      play.disabled = !v;
+    }
+    function choose() {
+      pickFiles('audio/*,.mp3,.m4a,.aac,.wav,.ogg', false).then(async ([f]) => {
+        if (!f) return;
+        let blob;
+        try { blob = audioBlob(f); } catch (e) { toast(whyFailed(e), 'err'); return; }
+        const bar = progress(row);
+        try {
+          const r = await upload(blob, f.name, bar.set);
+          put(root, def.path, r.url);
+          changed();
+          toast('Sound added ♡ Remember to Save.', 'ok');
+        } catch (e) {
+          toast(whyFailed(e), 'err');
+          if (e && e.message === 'locked') relogin();
+        }
+        bar.remove();
+        draw();
+      });
+    }
+    draw();
+    return row;
+  }
+
+  /* ---------- codes ---------- */
+  function codesField() {
+    const f = el('form', 'form codes');
+    f.autocomplete = 'off';
+    f.innerHTML = `
+      <p class="muted">Your admin code opens this page. Her code opens her site. Each one is 4 to 8 numbers. Leave a box empty to keep that code as it is.</p>
+      <label class="field"><span class="f-label">New code for her</span><input class="f-input code" data-k="client" inputmode="numeric" pattern="[0-9]*" maxlength="8"></label>
+      <label class="field"><span class="f-label">New admin code for you</span><input class="f-input code" data-k="admin" inputmode="numeric" pattern="[0-9]*" maxlength="8"></label>
+      <label class="field"><span class="f-label">Your current admin code</span><span class="f-help">To make sure it's really you.</span><input class="f-input code" data-k="current" inputmode="numeric" pattern="[0-9]*" maxlength="8" required></label>
+      <p class="form-msg" role="alert"></p>
+      <button class="btn btn-primary" type="submit">Change codes</button>`;
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = k => $(`[data-k="${k}"]`, f).value.trim();
+      const msg = $('.form-msg', f);
+      const body = { current: v('current'), admin: v('admin'), client: v('client') };
+      if (!body.admin && !body.client) { msg.textContent = 'Type a new code first.'; return; }
+      if ([body.admin, body.client].some(c => c && !/^\d{4,8}$/.test(c))) { msg.textContent = 'Codes need 4 to 8 numbers.'; return; }
+      msg.textContent = '';
+      const r = await send('admin/codes', body);
+      if (r.ok) {
+        $$('input', f).forEach(i => { i.value = ''; });
+        toast('Codes changed ♡ Remember the new ones!', 'ok');
+        return;
+      }
+      msg.textContent = r.j.error === 'wrong' ? "That's not your current admin code."
+        : r.j.error === 'same' ? 'Her code and your code must be different.'
+          : r.status === 401 ? 'Please log in again.' : 'Something went wrong. Please try again.';
+    });
+    return f;
+  }
+
+  boot();
+})();

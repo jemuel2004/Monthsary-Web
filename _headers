@@ -1,0 +1,9 @@
+# Cloudflare Pages reads this file. It keeps the site out of search engines
+# and makes sure your admin page is never stored in a browser cache.
+/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: same-origin
+  X-Content-Type-Options: nosniff
+
+/admin/*
+  Cache-Control: no-store

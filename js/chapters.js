@@ -2,7 +2,8 @@
    For You ♡ — the chapters of our little world
    (No need to edit this file — your words and photos are in js/config.js)
    ========================================================================== */
-(() => {
+// waits for her code (see "later" in core.js), then sets everything up
+window.Love.later(() => {
   'use strict';
   const L = window.Love;
   const { CFG, $, $$, rand, pick, clamp, esc, pad, shuffle, txt, sfx, DPR, REDUCED, small, FINE,
@@ -214,15 +215,17 @@
     }
     function start() {
       if (sec.hidden) return;
+      // the values go on the line itself, so only the line and its glowing dot restyle
       Scroll.add(tl, (rTop, rBot, it) => {
         const f = clamp((Scroll.vh * .6 - rTop) / it.h, 0, 1);
-        Scroll.setVar(it, '--fill', f);
         const px = f * it.h;
+        Scroll.setVar(it, '--fill', f);
+        Scroll.setVar(it, '--fpx', px);
         items.forEach((el, i) => {
           const on = px >= offs[i];
           if (on !== lit[i]) { lit[i] = on; el.classList.toggle('is-lit', on); }
         });
-      }, { onMeasure: () => { offs = items.map(el => el.offsetTop + 28); } });
+      }, { target: $('.tl-line', tl), onMeasure: () => { offs = items.map(el => el.offsetTop + 28); } });
     }
     return { build, start };
   })();
@@ -235,7 +238,7 @@
     const LT = CFG.letter || {};
     const words = text => {
       const ws = String(text || '').split(/\s+/).filter(Boolean);
-      return ws.map((w, i) => `<span class="w" style="--wf:${(i / ws.length).toFixed(3)}">${esc(w)}</span>`).join(' ');
+      return ws.map(w => `<span class="w">${esc(w)}</span>`).join(' ');
     };
     function build() {
       const date = String(LT.date || '').trim() || fmtDate(new Date());
@@ -254,11 +257,24 @@
         Scroll.setVar(it, '--lin', clamp((vh - rTop) / (vh * .75), 0, 1));
         Scroll.setVar(it, '--st', clamp((vh * 1.02 - rBot) / (vh * .2), 0, 1));
       });
-      $$('.ink', el).forEach(b => {
-        if (b.hidden) return;
-        Scroll.add(b, (rTop, rBot, it) =>
-          Scroll.setVar(it, '--rp', clamp((Scroll.vh * .9 - rTop) / (it.h + Scroll.vh * .3), 0, 1)));
-      });
+      // the ink: each word is marked once she reaches it and then fades in by itself (see
+      // .is-inking in style.css), so a frame only ever touches the few words she just reached.
+      // The first word inks as its paragraph comes up the screen, the last one well before
+      // the paragraph leaves it, so every word is fully dark by the time she has read it.
+      if (!REDUCED) {
+        el.classList.add('is-inking');
+        $$('.ink', el).forEach(b => {
+          const ws = $$('.w', b), n = ws.length;
+          if (b.hidden || !n) return;
+          let inked = 0;
+          Scroll.add(b, (rTop, rBot, it) => {
+            const rp = (Scroll.vh * .9 - rTop) / (it.h + Scroll.vh * .3);
+            const want = clamp(Math.floor((rp - .04) / .8 * n) + 1, 0, n);
+            while (inked < want) ws[inked++].classList.add('is-inked');
+            while (inked > want) ws[--inked].classList.remove('is-inked');
+          });
+        });
+      }
       const io = new IntersectionObserver(es => es.forEach(e => {
         if (e.isIntersecting) { el.classList.add('is-writing'); io.disconnect(); }
       }), { threshold: .12 });
@@ -363,7 +379,8 @@
       cards.forEach(c => setOp(c, c.el, c.z + cam, PERS * .06, PERS * .55, shy));
       hint.style.opacity = clamp(1 - p * 14, 0, 1).toFixed(3);
       const k = clamp(Math.round(cam / GAP - 1), 0, n - 1);
-      countEl.textContent = `${k + 1} / ${n}`;
+      const count = `${k + 1} / ${n}`;
+      if (countEl.textContent !== count) countEl.textContent = count;
       countEl.style.opacity = cam > GAP * .45 && cam < END + 260 ? '1' : '0';
       const e = clamp((cam - END - 150) / 520, 0, 1);
       endEl.style.opacity = e.toFixed(3);
@@ -371,11 +388,16 @@
     }
 
     // a sky full of tiny lights rushing past
+    let skyKey = '';
     function drawSky(vel) {
       if (!active || !sctx) return;
+      const streak = clamp(vel * 7, -320, 320);
+      // when nothing has moved, the sky already looks right: skip the redraw
+      const key = cam.toFixed(1) + '|' + (Math.abs(streak) > 6 ? streak.toFixed(1) : '0') + '|' + SW + 'x' + SH;
+      if (key === skyKey) return;
+      skyKey = key;
       sctx.clearRect(0, 0, SW, SH);
       const cx = SW / 2, cy = SH / 2;
-      const streak = clamp(vel * 7, -320, 320);
       sctx.lineCap = 'round';
       for (const s of stars) {
         const z = ((s.z * DEPTH + cam * .9) % DEPTH + DEPTH) % DEPTH - DEPTH;
@@ -420,7 +442,7 @@
     const wall = $('#wall');
     const BULBS = [['#ffe9a8', 'rgba(255,214,120,.45)'], ['#ffd1dc', 'rgba(255,160,190,.45)'], ['#fff3cf', 'rgba(255,230,160,.45)'], ['#ffc2d4', 'rgba(255,140,180,.42)']];
     const developed = new Set();
-    let lastW = 0, io = null;
+    let lastW = 0, io = null, polas = [];
 
     function build() {
       if (!PHOTOS.length) return;
@@ -469,13 +491,14 @@
           p.dataset.k = k;
           p.style.cssText = `left:${(x - pw / 2).toFixed(1)}px;top:${(y + 2).toFixed(1)}px;width:${pw}px;--rot:${rand(-5, 5).toFixed(1)}deg;--dur:${rand(3.6, 5.6).toFixed(2)}s;--delay:${(-rand(0, 4)).toFixed(2)}s;--wk:${rand(.7, 1.3).toFixed(2)}`;
           p.innerHTML = `<span class="pin-clip" aria-hidden="true"></span><button class="polaroid-card" type="button" aria-label="${esc(PHOTOS[i].caption || 'Open photo')}"><span class="polaroid-photo"></span><span class="polaroid-cap">${esc(PHOTOS[i].caption || '')}</span></button>`;
-          $('.polaroid-photo', p).appendChild(photoImg(i));
+          $('.polaroid-photo', p).appendChild(photoImg(i, undefined, true));
           $('.polaroid-card', p).addEventListener('click', () => Lightbox.open(i));
           row.appendChild(p);
           if (!developed.has(i)) io.observe(p);
         });
         root.appendChild(row);
       }
+      polas = $$('.polaroid', root);
     }
 
     function init() {
@@ -489,18 +512,20 @@
       }
     }
 
-    // the photos sway in the wind of her scrolling
+    // the photos sway in the wind of her scrolling (the wind goes straight onto each photo,
+    // so the lights and strings around them don't have to restyle on every frame)
     function start() {
       if (!PHOTOS.length || REDUCED) return;
       let vis = false, wind = 0, shown = '';
       new IntersectionObserver(es => es.forEach(e => (vis = e.isIntersecting))).observe(wall);
       Scroll.onFrame((dt, vel) => {
-        if (!vis && !wind) return;
+        if (!vis && !wind) return false;
         const tgt = vis ? clamp(-vel * .45, -10, 10) : 0;
         wind += (tgt - wind) * Math.min(1, .07 * dt / 16.67);
         if (!tgt && Math.abs(wind) < .03) wind = 0;
         const s = wind.toFixed(2);
-        if (s !== shown) { shown = s; wall.style.setProperty('--wind', s); }
+        if (s !== shown) { shown = s; for (const p of polas) p.style.setProperty('--wind', s); }
+        return wind !== 0;      // still swaying back: keep the frames coming
       });
     }
     return { init, start };
@@ -605,8 +630,9 @@
     function layout() {
       cards.forEach((c, i) => {
         const depth = i - idx;
-        if (depth < 0) { c.classList.add('is-hidden'); return; }
+        if (depth < 0) { c.classList.add('is-hidden'); c.classList.remove('is-top'); return; }
         c.classList.toggle('is-hidden', depth > 2);
+        c.classList.toggle('is-top', depth === 0);   // only the card on top lets its heart beat
         c.style.setProperty('--depth', Math.min(depth, 3));
         c.style.transform = '';
         c.style.opacity = '';
@@ -801,7 +827,9 @@
           <linearGradient id="ckIceB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd0de"/><stop offset="1" stop-color="#f590b0"/></linearGradient>
           <radialGradient id="ckPearl" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#efcfd9"/></radialGradient>
           <linearGradient id="ckPlate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ecd3dc"/></linearGradient>
+          <radialGradient id="ckShadow"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".55" stop-color="#000" stop-opacity=".26"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
         </defs>
+        <ellipse cx="160" cy="262" rx="196" ry="46" fill="url(#ckShadow)"/>
         <ellipse cx="160" cy="241" rx="152" ry="20" fill="#d9aebd"/>
         <ellipse cx="160" cy="236" rx="152" ry="20" fill="url(#ckPlate)"/>
         <ellipse cx="160" cy="236" rx="128" ry="14" fill="#f6e6eb"/>
@@ -973,7 +1001,7 @@
       const tiles = MASK.join('').split('').filter(c => c === '1').length;
       const order = PHOTOS.length ? photoOrder(tiles) : [];
       const spreadX = Math.min(420, innerWidth * .55);
-      let k = 0, out = '';
+      let k = 0, out = '<span class="ph-glow" aria-hidden="true"></span>';
       MASK.forEach((row, r) => row.split('').forEach((c, col) => {
         if (c !== '1') { out += '<span class="ph-gap"></span>'; return; }
         const i = PHOTOS.length ? order[k] : -1;
@@ -986,7 +1014,7 @@
       heartEl.innerHTML = out;
       $$('.ph-tile', heartEl).forEach(t => {
         const i = +t.dataset.i;
-        if (i >= 0) t.appendChild(photoImg(i));
+        if (i >= 0) t.appendChild(photoImg(i, undefined, true));
         else { t.style.background = pick(PINKS); t.tabIndex = -1; }
       });
       heartEl.addEventListener('click', e => {
@@ -1013,12 +1041,14 @@
 
     function start() {
       let beating = false;
+      // --a goes straight onto the tiles and the glow (not the heart), so the heart's
+      // heartbeat never makes the phone restyle the whole grid of tiles
       Scroll.add(heartEl, (rTop, rBot, it) => {
         const a = clamp((Scroll.vh * .98 - rTop) / (Scroll.vh * .72), 0, 1);
         Scroll.setVar(it, '--a', a);
         const b = a >= .999;
         if (b !== beating) { beating = b; heartEl.classList.toggle('is-beating', b); }
-      });
+      }, { targets: $$('.ph-glow, .ph-tile', heartEl) });
       Scroll.add($('#finaleTitleWrap'), (rTop, rBot, it) =>
         Scroll.setVar(it, '--w', clamp((Scroll.vh * .92 - rTop) / (Scroll.vh * .4), 0, 1)));
       Stars.init();
@@ -1087,6 +1117,21 @@
   })();
 
   /* ------------------------------------------------------------------ */
+  /*  parts she can't see rest: their endless little animations pause    */
+  /*  (see .is-offscreen in style.css), so her phone only works on what  */
+  /*  is on screen                                                       */
+  /* ------------------------------------------------------------------ */
+  const Rest = (() => {
+    function start() {
+      if (!window.IntersectionObserver) return;
+      const io = new IntersectionObserver(es => es.forEach(e =>
+        e.target.classList.toggle('is-offscreen', !e.isIntersecting)), { rootMargin: '8% 0px' });
+      $$('#main > section:not(#memories), #fly, #wall').forEach(s => io.observe(s));
+    }
+    return { start };
+  })();
+
+  /* ------------------------------------------------------------------ */
   /*  start it all                                                       */
   /* ------------------------------------------------------------------ */
   const Chapters = {
@@ -1120,10 +1165,11 @@
       Deck.start();
       Finale.start();
       Rail.start();
+      Rest.start();
       Scroll.start();
       L.Player.refresh();
     }
   };
 
   Object.assign(L, { Chapters, Page, Lightbox, Hero, Fly, Deck, Wish, Finale, Rail });
-})();
+});

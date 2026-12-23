@@ -2,3 +2,16 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# made by Cloudflare's tool when testing on your computer
+.wrangler/
+
+# her photos, songs and voice notes go in through the admin page (they stay private
+# there). This repository is public, so anything dropped in these folders stays on
+# this computer.
+photos/*
+!photos/README.txt
+songs/*
+!songs/README.txt
+sounds/*
+!sounds/README.txt

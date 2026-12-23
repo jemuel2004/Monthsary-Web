@@ -2,11 +2,12 @@
    For You ♡ — our songs (and your voice)
    (No need to edit this file — choose your songs in js/config.js)
    ========================================================================== */
-(() => {
+// waits for her code (see "later" in core.js), then sets everything up
+window.Love.later(() => {
   'use strict';
   const L = window.Love;
   const { CFG, $, $$, rand, pick, clamp, esc, fmtTime, REDUCED, small, herName, PHOTOS,
-    placeholderFor, smartImg, resolveImg, cssUrl, toast, sfx } = L;
+    placeholderFor, smartImg, resolveImg, thumbOf, cssUrl, toast, sfx } = L;
 
   /* ------------------------------------------------------------------ */
   /*  the floating music button                                          */
@@ -63,7 +64,7 @@
     const status = TRACKS.map(() => 'unknown');
     const durs = TRACKS.map(() => 0);
     const isBox = t => /^(musicbox|built-?in)$/i.test(String(t.src).trim());
-    const covers = TRACKS.map((t, i) => String(t.cover || '').trim() || (PHOTOS.length ? PHOTOS[i % PHOTOS.length].src : ''));
+    const covers = TRACKS.map((t, i) => thumbOf(String(t.cover || '').trim() || (PHOTOS.length ? PHOTOS[i % PHOTOS.length].src : '')));
     const coverUrl = [];
     const ui = {
       title: $('#trackTitle'), artist: $('#trackArtist'), note: $('#trackNote'), lyric: $('#trackLyric'),
@@ -89,7 +90,7 @@
             <span class="cf-tape" aria-hidden="true"></span>
             <span class="cf-img"></span>
             <span class="cf-cap">${esc(t.title || 'Untitled')}</span>
-            <span class="cf-miss">add the file<br>${esc(t.src)}</span>
+            <span class="cf-miss">this song isn't added yet${/(^|\/)api\//.test(t.src) ? '' : '<br>' + esc(t.src)}</span>
           </span>
         </button>`).join('');
       items = $$('.cf-item', ui.track);
@@ -559,4 +560,4 @@
   }
 
   Object.assign(L, { Mini, Player, Voice });
-})();
+});

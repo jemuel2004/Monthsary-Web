@@ -32,8 +32,8 @@
   if (REDUCED) html.classList.add('rm');
   if (FINE) html.classList.add('fine');
 
-  const herName = String(CFG.herName || 'My Love').trim();
-  const yourName = String(CFG.yourName || 'Me').trim();
+  let herName = String(CFG.herName || 'My Love').trim();
+  let yourName = String(CFG.yourName || 'Me').trim();
   const HEART_PATH = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
   const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg>';
   const PINKS = ['#ff8fab', '#ff6b95', '#ffc2d1', '#e0577f', '#f9a8d4', '#ffd6e0', '#ff4d7e'];
@@ -43,13 +43,21 @@
   /* ------------------------------------------------------------------ */
   /*  her name, your name, and all the little texts                      */
   /* ------------------------------------------------------------------ */
-  document.title = `For ${herName} ♡`;
-  $$('[data-her-name]').forEach(el => (el.textContent = herName));
-  $$('[data-your-name]').forEach(el => (el.textContent = yourName));
-  $$('[data-text]').forEach(el => {
-    const v = get(CFG, el.dataset.text);
-    if (typeof v === 'string' && v.trim()) el.textContent = v;
-  });
+  function applyTexts() {
+    document.title = `For ${herName} ♡`;
+    $$('[data-her-name]').forEach(el => (el.textContent = herName));
+    $$('[data-your-name]').forEach(el => (el.textContent = yourName));
+    $$('[data-text]').forEach(el => {
+      const v = get(CFG, el.dataset.text);
+      if (typeof v === 'string' && v.trim()) el.textContent = v;
+    });
+  }
+  applyTexts();
+
+  /* The chapters wait until her code is right (online, that's when her photos,
+     songs and words arrive). Their scripts hand themselves in here. */
+  const later = [];
+  const runLater = () => { while (later.length) later.shift()(); };
 
   // "Happy Monthsary" -> ["Happy", "Monthsary"]
   function titleParts(t) {
@@ -67,7 +75,7 @@
     return isNaN(d.getTime()) ? null : d;
   }
   const fmtDate = (d, o) => d.toLocaleDateString('en-US', o || { month: 'long', day: 'numeric', year: 'numeric' });
-  const START = parseDate(CFG.startDate);
+  let START = parseDate(CFG.startDate);
 
   function monthsaryIn(y, m) {
     const last = new Date(y, m + 1, 0).getDate();
@@ -225,15 +233,19 @@
         { n: 5, len: .24, wid: .8, c: [pal[4], pal[3]], off: .1 }
       ];
       let out = `<g transform="translate(${x} ${y}) rotate(${f1(rand(-20, 20))})">`;
+      // each ring of petals unfurls as one (outer ring first): a handful of moving parts per
+      // flower instead of dozens, so a phone opens the bouquets without breaking a sweat
       layers.forEach((ly, li) => {
         const id = grad(defs, ly.c[0], ly.c[1]);
         const base = d0 + (layers.length - 1 - li) * .16;
+        out += `<g class="bq-anim bq-petal" style="--d:${base.toFixed(2)}s">`;
         for (let k = 0; k < ly.n; k++) {
           const a = ((k + ly.off) / ly.n) * 360 + rand(-7, 7);
           const Lh = r * ly.len * rand(.9, 1.08);
           const Wd = Lh * ly.wid * rand(.88, 1.1);
-          out += `<g transform="rotate(${f1(a)})"><path class="bq-anim bq-petal" style="--d:${(base + k * .035).toFixed(2)}s" d="${petalPath(Lh, Wd)}" fill="url(#${id})" stroke="${pal[4]}" stroke-opacity=".18" stroke-width=".8"/></g>`;
+          out += `<path transform="rotate(${f1(a)})" d="${petalPath(Lh, Wd)}" fill="url(#${id})" stroke="${pal[4]}" stroke-opacity=".18" stroke-width=".8"/>`;
         }
+        out += '</g>';
       });
       out += `<g class="bq-anim bq-dot" style="--d:${(d0 + .1).toFixed(2)}s"><circle r="${f1(r * .12)}" fill="${pal[4]}"/>`;
       for (let k = 0; k < 9; k++) {
@@ -245,10 +257,11 @@
 
     function blossom(defs, x, y, r, pal, d0, petals = 5) {
       const id = grad(defs, pal[3], pal[0]);
-      let out = `<g transform="translate(${x} ${y}) rotate(${f1(rand(0, 72))})">`;
+      let out = `<g transform="translate(${x} ${y}) rotate(${f1(rand(0, 72))})"><g class="bq-anim bq-petal" style="--d:${d0.toFixed(2)}s">`;
       for (let k = 0; k < petals; k++) {
-        out += `<g transform="rotate(${f1(k * 360 / petals)})"><path class="bq-anim bq-petal" style="--d:${(d0 + k * .06).toFixed(2)}s" d="${petalPath(r, r * .95, .82)}" fill="url(#${id})" stroke="${pal[4]}" stroke-opacity=".22" stroke-width=".7"/></g>`;
+        out += `<path transform="rotate(${f1(k * 360 / petals)})" d="${petalPath(r, r * .95, .82)}" fill="url(#${id})" stroke="${pal[4]}" stroke-opacity=".22" stroke-width=".7"/>`;
       }
+      out += '</g>';
       out += `<g class="bq-anim bq-dot" style="--d:${(d0 + .35).toFixed(2)}s"><circle r="${f1(r * .2)}" fill="${pal[4]}"/>`;
       for (let k = 0; k < 7; k++) {
         const a = k / 7 * Math.PI * 2;
@@ -354,7 +367,7 @@
     t.src = u;
   });
   function altSrcs(src) {
-    if (/^(data|blob):/i.test(src)) return [];
+    if (/^(data|blob):/i.test(src) || /(^|\/)api\/media\//.test(src)) return [];
     const base = /^(.*?)(\.[a-z0-9]{2,5})?$/i.exec(src)[1];
     return IMG_EXTS.map(e => base + e).filter(u => u !== src);
   }
@@ -395,9 +408,24 @@
     img.src = imgKnown.get(src) || src;
     return img;
   }
-  const photoImg = (i, lazy) => smartImg(PHOTOS[i].src, {
+  // photos added on the admin page also come in a small size for the little tiles
+  const photoImg = (i, lazy, little) => smartImg((little && PHOTOS[i].thumb) || PHOTOS[i].src, {
     alt: PHOTOS[i].caption || 'us', lazy, fallback: placeholder(i), position: PHOTOS[i].position
   });
+  const thumbOf = src => {
+    const p = PHOTOS.find(x => x.src === src);
+    return (p && p.thumb) || src;
+  };
+
+  // her photos, songs and words have arrived: refresh everything made from them
+  function applyConfig() {
+    herName = String(CFG.herName || 'My Love').trim();
+    yourName = String(CFG.yourName || 'Me').trim();
+    START = parseDate(CFG.startDate);
+    PHOTOS.splice(0, PHOTOS.length, ...(CFG.photos || []).filter(p => p && p.src));
+    applyTexts();
+    Object.assign(window.Love, { herName, yourName, START });
+  }
 
   /* ------------------------------------------------------------------ */
   /*  fireworks (heart-shaped, of course)                                */
@@ -647,7 +675,7 @@
     const items = [];
     const frameFns = [];
     const smoothOK = FINE && !REDUCED && CFG.smoothScroll !== false;
-    let vh = innerHeight, y = window.scrollY, vel = 0, maxY = 0, raf = 0, lastT = 0;
+    let vh = innerHeight, y = window.scrollY, vel = 0, maxY = 0, raf = 0, lastT = 0, quiet = 0;
     let running = false, needMeasure = true;
     let smoothing = false, target = 0, cur = 0, written = -99;
 
@@ -663,20 +691,31 @@
       const it = Object.assign({ el, fn: fn || (() => {}), top: 0, h: 0, cache: {}, off: false }, o);
       items.push(it);
       needMeasure = true;
+      wake();
       return it;
     }
+    // writes a scroll value (only when it changed) onto the element, its "target",
+    // or a list of "targets"
     function setVar(it, name, v) {
       const s = String(Math.round(v * 1000) / 1000);
       if (it.cache[name] !== s) {
         it.cache[name] = s;
-        (it.target || it.el).style.setProperty(name, s);
+        if (it.targets) for (const t of it.targets) t.style.setProperty(name, s);
+        else (it.target || it.el).style.setProperty(name, s);
       }
     }
     // the standard 3D "rise in, sink away" for a block
     function fx3d(el, o = {}) {
+      let settled = null, waiting = null;
       return add(el, (rTop, rBot, it) => {
-        setVar(it, '--in', clamp((vh - rTop) / (vh * (o.inLen || .42)), 0, 1));
+        const inn = clamp((vh - rTop) / (vh * (o.inLen || .42)), 0, 1);
+        setVar(it, '--in', inn);
         setVar(it, '--out', clamp((vh * (o.outAt || .2) - rBot) / (vh * (o.outLen || .45)), 0, 1));
+        // fully arrived, or still waiting unseen below: either way its title words can sit
+        // flat (see .is-settled / .is-waiting in style.css)
+        const s = inn >= 1, w = inn <= 0;
+        if (s !== settled) { settled = s; el.classList.toggle('is-settled', s); }
+        if (w !== waiting) { waiting = w; el.classList.toggle('is-waiting', w); }
       });
     }
 
@@ -700,8 +739,17 @@
         it.fn(rTop, rTop + it.h, it);
       }
     }
+    // The engine only runs while something moves: her scrolling, a glide, or an effect that
+    // is still settling (an onFrame helper returns true while it needs more frames). Then it
+    // rests. While it rests the page asks nothing of the phone, and every CSS animation runs
+    // on the graphics chip alone, which is what keeps everything smooth (and the phone cool).
+    function wake() {
+      quiet = 0;
+      if (running && !raf) raf = requestAnimationFrame(frame);
+    }
     function frame(t) {
       raf = 0;
+      if (!running) return;
       const dt = Math.min(64, t - (lastT || t)) || 16.7;
       lastT = t;
       if (smoothing) {
@@ -715,10 +763,14 @@
       y = ny;
       vel += (dy * (16.67 / dt) - vel) * .2;
       if (Math.abs(vel) < .01) vel = 0;
+      const moved = dy !== 0 || needMeasure;
       if (needMeasure) measure();
-      update();
-      for (const f of frameFns) f(dt, vel);
-      if (running) raf = requestAnimationFrame(frame);
+      if (moved) update();
+      let busy = smoothing || vel !== 0;
+      for (const f of frameFns) if (f(dt, vel)) busy = true;
+      quiet = moved || busy ? 0 : quiet + 1;
+      if (quiet < 10) raf = requestAnimationFrame(frame);
+      else lastT = 0;
     }
 
     // smooth, gliding wheel scrolling on computers
@@ -731,13 +783,16 @@
       if (!smoothing) target = cur = window.scrollY;
       target = clamp(target + d, 0, maxY);
       smoothing = true;
+      wake();
     }, { passive: false });
     addEventListener('scroll', () => {
       if (smoothing && Math.abs(window.scrollY - written) > 3) smoothing = false;
+      wake();
     }, { passive: true });
-    addEventListener('resize', () => { needMeasure = true; });
-    if (window.ResizeObserver) new ResizeObserver(() => { needMeasure = true; }).observe(document.body);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { needMeasure = true; });
+    const remeasure = () => { needMeasure = true; wake(); };
+    addEventListener('resize', remeasure);
+    if (window.ResizeObserver) new ResizeObserver(remeasure).observe(document.body);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
 
     function to(yTo, instant) {
       yTo = clamp(yTo, 0, Math.max(0, document.documentElement.scrollHeight - innerHeight));
@@ -746,6 +801,7 @@
         if (!smoothing) cur = window.scrollY;
         target = yTo;
         smoothing = true;
+        wake();
       } else {
         window.scrollTo({ top: yTo, behavior: REDUCED ? 'auto' : 'smooth' });
       }
@@ -753,13 +809,15 @@
 
     return {
       add, fx3d, setVar, docTop, to,
-      onFrame(f) { frameFns.push(f); },
-      refresh() { needMeasure = true; },
+      // f(dt, vel) runs on every frame the engine runs; return true to ask for another one
+      onFrame(f) { frameFns.push(f); wake(); },
+      refresh: remeasure,
+      wake,
       start() {
         running = true;
         needMeasure = true;
         y = window.scrollY;
-        if (!raf) raf = requestAnimationFrame(frame);
+        wake();
       },
       get vel() { return vel; },
       get vh() { return vh; },
@@ -857,7 +915,8 @@
     CFG, $, $$, rand, pick, sleep, clamp, get, esc, pad, fmtTime, shuffle, txt, sfx, cssUrl,
     html, DPR, REDUCED, FINE, small, herName, yourName, HEART_PATH, HEART_SVG, PINKS, state,
     titleParts, parseDate, fmtDate, START, monthsaries, splitWords, splitChars,
-    burst, toast, Flora, PHOTOS, placeholder, placeholderFor, smartImg, photoImg, resolveImg,
-    heartPt, Fireworks, Confetti, Scroll, tilt
+    burst, toast, Flora, PHOTOS, placeholder, placeholderFor, smartImg, photoImg, resolveImg, thumbOf,
+    heartPt, Fireworks, Confetti, Scroll, tilt,
+    applyTexts, applyConfig, later: fn => later.push(fn), runLater
   };
 })();

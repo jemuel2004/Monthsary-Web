@@ -1,17 +1,21 @@
 /* ==========================================================================
-   💌  EDIT EVERYTHING HERE  💌
+   💌  THE STARTING WORDS  💌
    --------------------------------------------------------------------------
-   This is the only file you need to change.
-   • Change the words between the "quotes". Keep the quotes and the commas.
-   • Save the file, then refresh the page to see your changes.
+   The easy way: open your site and add /admin to the link
+   (for example  https://your-site.pages.dev/admin ). Everything below,
+   plus your photos, songs and voice notes, can be changed there,
+   and what you save there wins over this file.
+
+   This file holds the starting words, which anyone can read, so don't put
+   anything private here. Your codes live on your admin page, not here.
    ========================================================================== */
 
 window.LOVE_CONFIG = {
 
-  /* 🔒 The secret code she types to get in.
-        Numbers only = a cute phone-style keypad.
-        (Letters work too — then she gets a text box instead.) */
-  password: "102526",
+  /* 🔒 Her code and your admin code are set on your admin page.
+        previewCode is only for opening index.html straight from your computer
+        to preview it. Leave it "" and any 6 numbers open the preview. */
+  previewCode: "",
   passwordHint: "our special date ♡",
 
   /* 💕 Names */
@@ -20,8 +24,7 @@ window.LOVE_CONFIG = {
 
   /* 📅 The day your story began. It runs the "Together for" clock
         and the countdown to your next monthsary.
-        Format: "YEAR-MONTH-DAY".
-        I guessed it from your code 10/25/26 — change it if your date is different! */
+        Format: "YEAR-MONTH-DAY". (You can set it on your admin page too.) */
   startDate: "2026-10-25",
 
   /* 🎉 The big greeting she sees after the letter unfolds */

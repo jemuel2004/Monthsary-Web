@@ -6,7 +6,8 @@
 window.SFX = (() => {
   'use strict';
 
-  const CFG = (window.LOVE_CONFIG || {}).sounds || {};
+  // read fresh each time: your admin page can change these after the page opens
+  const cfg = () => (window.LOVE_CONFIG || {}).sounds || {};
   const NAMES = ['tap', 'wrong', 'unlock', 'heartbeat', 'boing', 'envelope', 'unfold', 'sparkle',
     'whoosh', 'photo', 'flip', 'kiss', 'blow', 'wish', 'fireworks'];
   const GAP = { tap: 30, whoosh: 1400, fireworks: 260, heartbeat: 400, flip: 150, photo: 200, boing: 120 };
@@ -14,15 +15,17 @@ window.SFX = (() => {
   const isHttp = /^https?:$/.test(location.protocol);
 
   const saved = (() => { try { return localStorage.getItem('love-sfx'); } catch (_) { return null; } })();
-  let enabled = saved ? saved === 'on' : CFG.enabled !== false;
-  const volume = Math.max(0, Math.min(1, CFG.volume == null ? 0.7 : (+CFG.volume || 0)));
+  let userChose = !!saved;
+  let enabled = saved ? saved === 'on' : cfg().enabled !== false;
+  const readVolume = () => { const v = cfg().volume; return Math.max(0, Math.min(1, v == null ? 0.7 : (+v || 0))); };
+  let volume = readVolume();
 
   let ctx = null, master = null, noise = null;
   const custom = {};
   const last = {};
 
   function setting(name) {
-    const v = CFG[name];
+    const v = cfg()[name];
     if (v === undefined || v === null || v === true) return 'built-in';
     if (v === false) return '';
     const s = String(v).trim();
@@ -68,11 +71,21 @@ window.SFX = (() => {
   ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev =>
     addEventListener(ev, unlock, { capture: true, passive: true }));
 
+  // starting the sound engine can take a moment on some phones, so get it ready while the lock
+  // screen is just resting (it stays silent until her first tap), and that first tap answers at once
+  if (AC) {
+    const warm = () => { if (!ctx) init(); };
+    const soon = () => setTimeout(() =>
+      (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 900 }) : warm()), 500);
+    if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true });
+  }
+
   // your own sound files
   function loadCustom() {
     NAMES.forEach(n => {
       const src = setting(n);
-      if (!src || src === 'built-in') return;
+      if (!src || src === 'built-in') { delete custom[n]; return; }
+      if (custom[n] && custom[n].src === src) return;     // already here
       const c = custom[n] = { src, buf: null, el: null, failed: false };
       if (isHttp && window.fetch) {
         fetch(src)
@@ -290,7 +303,22 @@ window.SFX = (() => {
     play,
     unlock,
     get enabled() { return enabled; },
+    // the admin page lets you hear a built-in sound (even if sounds are off)
+    preview(name) {
+      if (!init()) return;
+      unlock();
+      const fn = SYNTH[name];
+      if (fn) { try { fn(ctx.currentTime + 0.03, {}); } catch (_) { /* fine */ } }
+    },
+    // your settings from the admin page have arrived
+    refresh() {
+      volume = readVolume();
+      if (master) master.gain.value = volume;
+      if (!userChose) enabled = cfg().enabled !== false;
+      if (ctx) loadCustom();
+    },
     setEnabled(on) {
+      userChose = true;
       enabled = !!on;
       try { localStorage.setItem('love-sfx', enabled ? 'on' : 'off'); } catch (_) { /* fine */ }
     },

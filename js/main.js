@@ -1,11 +1,9 @@
 /* ==========================================================================
    For You ♡ — get everything ready
-   (No need to edit this file — everything you can change is in js/config.js)
+   The lock comes first. Her chapters are built once her code is right
+   (see js/content.js). No need to edit this file.
    ========================================================================== */
 (() => {
   'use strict';
-  const L = window.Love;
-  L.Chapters.build();
-  L.Player.init();
-  L.LockFX.init();
+  window.Love.LockFX.init();
 })();

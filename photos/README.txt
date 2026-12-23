@@ -1,9 +1,12 @@
-Put your photos here ♡
+Her photos don't go in this folder anymore ♡
 
-Name them 1.jpg, 2.jpg, 3.jpg ... (.png and .webp work too).
-Then write a caption for each one in js/config.js (look for "photos:").
+Add them on your admin page instead (your link followed by /admin).
+They're made smaller automatically, and they stay private: they're only
+sent to someone who typed her code.
 
-Tips
-- iPhone .HEIC photos don't show in most browsers. Save them as JPG first.
-- Phone photos are big. Shrinking them to about 1600 pixels wide
-  makes the page load much faster on her phone.
+This folder is part of a public repository, so anything you put here
+could be seen by anyone. Files you drop here stay on your computer (they
+are left out of GitHub on purpose).
+
+Tip: if a photo won't upload, it may be an iPhone .HEIC photo. Save it
+as a JPG first.

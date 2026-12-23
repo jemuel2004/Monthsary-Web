@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#fff4f6">
+  <title>Admin ♡</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e0577f' d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&display=swap">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<header class="top" id="top">
+  <div class="brand"><span class="brand-script">Admin</span> <span class="brand-heart">♡</span></div>
+  <div class="top-actions">
+    <span class="status" id="status" role="status" aria-live="polite"></span>
+    <button class="btn btn-primary" id="saveBtn" type="button" hidden disabled>Save</button>
+    <button class="btn btn-icon" id="menuBtn" type="button" aria-label="More" aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    </button>
+    <div class="menu" id="menu" hidden>
+      <a href="../" target="_blank" rel="noopener">Open her site ↗</a>
+      <button type="button" id="copyLink">Copy her link</button>
+      <button type="button" id="logoutBtn">Log out</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="screen" id="screenLoading">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="muted">Opening your admin page…</p>
+  </section>
+
+  <section class="screen card" id="screenLocal" hidden>
+    <h1 class="h-script">Almost there ♡</h1>
+    <p>Your admin page only works online, on your real site.</p>
+    <p>Open your site's link and add <b>/admin</b> at the end, for example:<br><code>https://your-site.pages.dev/admin</code></p>
+  </section>
+
+  <section class="screen card" id="screenNoServer" hidden>
+    <h1 class="h-script">The little server isn't here</h1>
+    <p>The admin page needs your site to run on <b>Cloudflare Pages connected to GitHub</b>, so the files in the <code>functions</code> folder run as your site's little server.</p>
+    <p class="muted">If you put the site online by dragging the folder, connect it to your GitHub repo instead. The README explains how.</p>
+  </section>
+
+  <section class="screen card" id="screenNoKv" hidden>
+    <h1 class="h-script">One more step</h1>
+    <p>Your site is online, but it doesn't have a place to keep your photos and songs yet. In Cloudflare:</p>
+    <ol class="steps">
+      <li>Go to <b>Storage &amp; databases → Workers KV</b> and click <b>Create</b>. Name it <code>monthsary</code>.</li>
+      <li>Open your Pages project → <b>Settings → Bindings → Add → KV namespace</b>.</li>
+      <li>For <b>Variable name</b> type <code>LOVE</code> (capital letters), choose <code>monthsary</code>, then <b>Save</b>.</li>
+      <li>Go to <b>Deployments</b>, open the newest one's <b>⋯</b> menu and choose <b>Retry deployment</b>.</li>
+      <li>When it's done, refresh this page.</li>
+    </ol>
+  </section>
+
+  <section class="screen card" id="screenSetup" hidden>
+    <h1 class="h-script">Make your codes</h1>
+    <p>Two codes, 4 to 8 numbers each. <b>Your admin code</b> opens this page. <b>Her code</b> opens her site.</p>
+    <form id="setupForm" class="form" autocomplete="off">
+      <label class="field"><span class="f-label">Your admin code</span>
+        <input class="f-input code" id="setupAdmin" inputmode="numeric" pattern="[0-9]*" maxlength="8" required></label>
+      <label class="field"><span class="f-label">Her code</span>
+        <input class="f-input code" id="setupClient" inputmode="numeric" pattern="[0-9]*" maxlength="8" required>
+        <span class="f-help">Something she can guess, like a date that matters to you both (for example 021426 for February 14, 2026).</span></label>
+      <p class="form-msg" id="setupMsg" role="alert"></p>
+      <button class="btn btn-primary btn-wide" type="submit">Create my codes ♡</button>
+    </form>
+  </section>
+
+  <section class="screen card" id="screenLogin" hidden>
+    <h1 class="h-script">Welcome back ♡</h1>
+    <form id="loginForm" class="form" autocomplete="off">
+      <label class="field"><span class="f-label">Your admin code</span>
+        <input class="f-input code" id="loginCode" inputmode="numeric" pattern="[0-9]*" maxlength="8" required autofocus></label>
+      <p class="form-msg" id="loginMsg" role="alert"></p>
+      <button class="btn btn-primary btn-wide" type="submit">Open</button>
+    </form>
+  </section>
+
+  <section class="screen card" id="screenError" hidden>
+    <h1 class="h-script">Hmm…</h1>
+    <p id="errorText">Something went wrong.</p>
+    <button class="btn btn-primary" type="button" onclick="location.reload()">Try again</button>
+  </section>
+
+  <div id="editor" hidden>
+    <div class="intro card">
+      <p><b>Change anything below, then press Save.</b> She sees it the next time she opens the site.</p>
+      <p class="muted">To check how it looks, open her site and enter her code.</p>
+    </div>
+    <nav class="chips" id="chips" aria-label="Sections"></nav>
+    <div id="sections"></div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="../js/config.js"></script>
+<script src="../js/sfx.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

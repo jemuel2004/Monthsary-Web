@@ -233,25 +233,29 @@
     const msgEl = $('#lockMsg');
     const keypad = $('#keypad');
     const icon = $('#lockIcon');
-    const LK = CFG.lock || {};
-    const pass = String(CFG.password == null ? '102526' : CFG.password).trim();
-    const numeric = /^\d{1,12}$/.test(pass);
-    const wrong = (LK.wrongMessages && LK.wrongMessages.length) ? LK.wrongMessages : ["Hmm, that's not it, love 🥺"];
-    const hint = String(CFG.passwordHint || '').trim();
+    if (!CFG.lock) CFG.lock = {};
+    const LK = CFG.lock;
+    // the lock texts can change on your admin page, so read them when needed
+    const wrongList = () => (LK.wrongMessages && LK.wrongMessages.length ? LK.wrongMessages : ["Hmm, that's not it, love 🥺"]);
+    const hintText = () => String(CFG.passwordHint || '').trim();
     const tl = tilt($('#lockTilt'), $('#sceneLock'), 7);
-    let entry = '', busy = false, fails = 0, done = false;
+    let entry = '', busy = false, fails = 0, done = false, hintShown = false, len = 6, dots = [];
 
-    if (numeric) {
-      pinEl.innerHTML = Array.from({ length: pass.length }, () => `<span class="pin-dot">${HEART_SVG}</span>`).join('');
-    } else {
-      keypad.hidden = true;
-      pinEl.hidden = true;
-      $('#passForm').hidden = false;
+    function makeDots(n) {
+      len = n;
+      pinEl.innerHTML = Array.from({ length: n }, () => `<span class="pin-dot">${HEART_SVG}</span>`).join('');
+      dots = Array.from(pinEl.querySelectorAll('.pin-dot'));
+      render();
     }
-    if (!hint) $('#hintBtn').hidden = true;
-    const dots = Array.from(pinEl.querySelectorAll('.pin-dot'));
+    const refreshHint = () => { $('#hintBtn').hidden = hintShown || !hintText(); };
+    makeDots(String(CFG.previewCode || '').trim().length || 6);
+    refreshHint();
+    L.Content.ready().then(s => {
+      if (s.mode === 'api' && s.codeLength > 0 && s.codeLength !== len && !entry && !busy) makeDots(s.codeLength);
+      refreshHint();
+    });
 
-    const render = () => dots.forEach((d, i) => d.classList.toggle('is-filled', i < entry.length));
+    function render() { dots.forEach((d, i) => d.classList.toggle('is-filled', i < entry.length)); }
     function say(text) {
       msgEl.textContent = text;
       msgEl.classList.remove('is-shown');
@@ -259,11 +263,12 @@
       msgEl.classList.add('is-shown');
     }
     function showHint() {
-      if (!hint) return;
+      if (!hintText()) return;
       const h = $('#hintText');
-      h.textContent = hint;
+      h.textContent = hintText();
       h.hidden = false;
-      $('#hintBtn').hidden = true;
+      hintShown = true;
+      refreshHint();
     }
 
     function press(k, btn) {
@@ -279,30 +284,49 @@
       }
       if (k === 'back') entry = entry.slice(0, -1);
       else if (k === 'clear') entry = '';
-      else if (entry.length < pass.length) entry += k;
+      else if (entry.length < len) entry += k;
       render();
-      if (entry.length === pass.length) {
+      if (entry.length === len) {
         busy = true;
         setTimeout(() => check(entry), 300);
       }
     }
 
-    function check(value) {
-      const ok = numeric ? value === pass : String(value).trim().toLowerCase() === pass.toLowerCase();
-      if (ok) { success(); return; }
-      fails++;
-      sfx('wrong');
-      say(wrong[(fails - 1) % wrong.length]);
-      if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
-      const shaker = numeric ? pinEl : $('#passForm');
-      shaker.classList.add('is-error');
-      if (fails >= 3) showHint();
+    async function check(value) {
+      pinEl.classList.add('is-checking');
+      let res;
+      try { res = await L.Content.check(value); } catch (_) { res = 'offline'; }
+      pinEl.classList.remove('is-checking');
+      if (res === 'client') { success(); return; }
+      if (res === 'admin') { toAdmin(); return; }
+      if (res === 'wrong') {
+        fails++;
+        sfx('wrong');
+        const wrong = wrongList();
+        say(wrong[(fails - 1) % wrong.length]);
+        if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+        pinEl.classList.add('is-error');
+        if (fails >= 3) showHint();
+      } else {
+        say(res === 'slow' ? 'Too many tries, love. Rest a little and try again in a few minutes ♡'
+          : res === 'setup' ? "This little world isn't ready yet ♡"
+            : "I can't reach the internet right now. Check your connection and try again ♡");
+      }
       setTimeout(() => {
-        shaker.classList.remove('is-error');
+        pinEl.classList.remove('is-error');
         entry = '';
         render();
         busy = false;
-      }, 750);
+      }, res === 'wrong' ? 750 : 1100);
+    }
+
+    // your code opens your admin page instead
+    function toAdmin() {
+      done = true;
+      pinEl.classList.add('is-success');
+      say('Hi! Opening your admin page… ♡');
+      sfx('unlock');
+      setTimeout(() => { location.href = 'admin/'; }, 700);
     }
 
     async function success() {
@@ -314,7 +338,11 @@
       sfx('unlock');
       icon.classList.add('is-open');
       if (navigator.vibrate) navigator.vibrate(30);
-      await sleep(950);
+      // her name and words go in while the little lock opens (her chapters are built later,
+      // once the envelope is resting: see goEnvelope)
+      await sleep(140);
+      try { L.Content.open(); } catch (err) { console.error(err); }
+      await sleep(810);
       const r = icon.getBoundingClientRect();
       card.classList.add('is-away');
       const heart = LockFX.formHeart({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -330,18 +358,22 @@
       if (b) press(b.dataset.key, b);
     });
     $('#hintBtn').addEventListener('click', showHint);
-    $('#passForm').addEventListener('submit', e => {
-      e.preventDefault();
-      if (!busy && !done) check($('#passInput').value);
-    });
     addEventListener('keydown', e => {
-      if (state.stage !== 'lock' || !numeric || done || e.repeat) return;
+      if (state.stage !== 'lock' || done || e.repeat) return;
       if (/^\d$/.test(e.key)) press(e.key, $(`.key[data-key="${e.key}"]`));
       else if (e.key === 'Backspace') press('back', $('.key[data-key="back"]'));
       else if (e.key === 'Escape') press('clear');
     });
     return {};
   })();
+
+  // the heavy part of the opening, building every chapter, happens while the envelope just
+  // sits there waiting for her "Yes" (and at the latest when she taps it)
+  function buildSoon() {
+    const go = () => { try { L.Content.build(); } catch (err) { console.error(err); } };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
+    else setTimeout(go, 60);
+  }
 
   // from the lock, we fly through the glowing heart into the envelope
   function goEnvelope() {
@@ -356,6 +388,7 @@
         lock.classList.remove('is-active', 'is-leaving');
         LockFX.stop();
         lock.hidden = true;
+        buildSoon();
       }, 1150);
       return;
     }
@@ -371,100 +404,138 @@
       lock.classList.remove('is-active');
       LockFX.stop();
       lock.hidden = true;
+      buildSoon();
     }, 1650);
   }
 
   /* ------------------------------------------------------------------ */
   /*  falling petals (they drift with her scrolling, too)                */
   /* ------------------------------------------------------------------ */
+  // They are drawn by a little helper beside the page (js/petals-worker.js), so they never
+  // take a moment away from her scrolling or the animations, and the page can rest
+  // completely while she just reads. Browsers that can't do that draw them here instead.
   const Petals = (() => {
-    const cv = $('#petals');
-    const ctx = cv.getContext('2d');
-    let W = 0, H = 0, items = [], raf = 0, last = 0;
+    let started = false;
     const COLORS = [['#ffe0e8', '#ffb3c6'], ['#fff0f4', '#ffc9d6'], ['#ffd1dc', '#ff8fab'], ['#fde2ff', '#f0b3dc'], ['#ffe7d9', '#ffb7a3']];
+    const vel = () => (state.stage === 'main' ? clamp(L.Scroll.vel, -60, 60) : 0);
 
-    function makeSprite([c1, c2]) {
-      const s = 64;
-      const c = document.createElement('canvas');
-      c.width = c.height = s;
-      const g = c.getContext('2d');
-      g.translate(s / 2, s / 2);
-      const r = s * .44;
-      g.beginPath();
-      g.moveTo(0, r);
-      g.bezierCurveTo(-r * 1.05, r * .3, -r * .8, -r * .85, -r * .16, -r);
-      g.lineTo(0, -r * .78);
-      g.lineTo(r * .16, -r);
-      g.bezierCurveTo(r * .8, -r * .85, r * 1.05, r * .3, 0, r);
-      g.closePath();
-      const lg = g.createLinearGradient(0, r, 0, -r);
-      lg.addColorStop(0, c2);
-      lg.addColorStop(1, c1);
-      g.fillStyle = lg;
-      g.fill();
-      g.strokeStyle = 'rgba(255,255,255,.45)';
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.moveTo(0, r * .85);
-      g.quadraticCurveTo(-r * .06, 0, 0, -r * .7);
-      g.stroke();
-      return c;
-    }
-    const sprites = COLORS.map(makeSprite);
-
-    function spawn(p, where) {
-      p = p || {};
-      p.x = rand(-20, W + 20);
-      p.y = where === 'all' ? rand(-H, H) : where === 'bottom' ? rand(H + 20, H + 70) : rand(-80, -20);
-      p.s = rand(11, 24) * (small() ? .85 : 1);
-      p.vy = rand(.4, 1.05);
-      p.vx = rand(-.25, .35);
-      p.rot = rand(0, Math.PI * 2);
-      p.vr = rand(-.025, .025);
-      p.flip = rand(0, Math.PI * 2);
-      p.vf = rand(.012, .04);
-      p.sw = rand(.5, 1.3);
-      p.ph = rand(0, Math.PI * 2);
-      p.img = pick(sprites);
-      p.a = rand(.55, .95);
-      return p;
-    }
-    function resize() {
-      W = innerWidth;
-      H = innerHeight;
-      cv.width = Math.round(W * DPR);
-      cv.height = Math.round(H * DPR);
-    }
-    function loop(t) {
-      raf = requestAnimationFrame(loop);
-      const dt = Math.min(3, (t - (last || t)) / 16.67);
-      last = t;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      const wind = Math.sin(t * .00023) * .4;
-      const v = state.stage === 'main' ? clamp(L.Scroll.vel, -60, 60) : 0;
-      for (const p of items) {
-        p.y += p.vy * dt - v * (.16 + p.s / 70);
-        p.x += (p.vx + wind + Math.sin(t * .001 * p.sw + p.ph) * .4) * dt;
-        p.rot += (p.vr + v * .0015) * dt;
-        p.flip += p.vf * dt;
-        if (p.y > H + 80 || p.x < -80 || p.x > W + 80) spawn(p, 'top');
-        else if (p.y < -90) spawn(p, 'bottom');
-        const c = Math.cos(p.rot), s = Math.sin(p.rot), f = Math.cos(p.flip);
-        ctx.globalAlpha = p.a;
-        ctx.setTransform(DPR * c, DPR * s, -DPR * s * f, DPR * c * f, DPR * p.x, DPR * p.y);
-        ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
+    function inHelper(cv) {
+      if (!cv.transferControlToOffscreen || !window.Worker || !window.OffscreenCanvas) return false;
+      let worker;
+      try {
+        worker = new Worker('js/petals-worker.js');
+        const off = cv.transferControlToOffscreen();
+        worker.postMessage({ type: 'start', canvas: off, w: innerWidth, h: innerHeight, dpr: DPR, small: small() }, [off]);
+      } catch (_) {
+        if (worker) worker.terminate();
+        return false;
       }
-      ctx.globalAlpha = 1;
+      // if the helper can't start after all, a fresh canvas takes over here on the page
+      worker.addEventListener('error', () => {
+        worker.terminate();
+        const fresh = cv.cloneNode();
+        cv.replaceWith(fresh);
+        onPage(fresh);
+      }, { once: true });
+      addEventListener('resize', () => worker.postMessage({ type: 'size', w: innerWidth, h: innerHeight }));
+      // her scrolling pushes them along (only sent while she scrolls)
+      let sent = 0;
+      L.Scroll.onFrame(() => {
+        const v = Math.round(vel() * 10) / 10;
+        if (v !== sent) { sent = v; worker.postMessage({ type: 'vel', v }); }
+        return false;
+      });
+      return true;
     }
+
+    function onPage(cv) {
+      const ctx = cv.getContext('2d');
+      let W = 0, H = 0, last = 0;
+      function makeSprite([c1, c2]) {
+        const s = 64;
+        const c = document.createElement('canvas');
+        c.width = c.height = s;
+        const g = c.getContext('2d');
+        g.translate(s / 2, s / 2);
+        const r = s * .44;
+        g.beginPath();
+        g.moveTo(0, r);
+        g.bezierCurveTo(-r * 1.05, r * .3, -r * .8, -r * .85, -r * .16, -r);
+        g.lineTo(0, -r * .78);
+        g.lineTo(r * .16, -r);
+        g.bezierCurveTo(r * .8, -r * .85, r * 1.05, r * .3, 0, r);
+        g.closePath();
+        const lg = g.createLinearGradient(0, r, 0, -r);
+        lg.addColorStop(0, c2);
+        lg.addColorStop(1, c1);
+        g.fillStyle = lg;
+        g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.45)';
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.moveTo(0, r * .85);
+        g.quadraticCurveTo(-r * .06, 0, 0, -r * .7);
+        g.stroke();
+        return c;
+      }
+      const sprites = COLORS.map(makeSprite);
+      function spawn(p, where) {
+        p = p || {};
+        p.x = rand(-20, W + 20);
+        p.y = where === 'all' ? rand(-H, H) : where === 'bottom' ? rand(H + 20, H + 70) : rand(-80, -20);
+        p.s = rand(11, 24) * (small() ? .85 : 1);
+        p.vy = rand(.4, 1.05);
+        p.vx = rand(-.25, .35);
+        p.rot = rand(0, Math.PI * 2);
+        p.vr = rand(-.025, .025);
+        p.flip = rand(0, Math.PI * 2);
+        p.vf = rand(.012, .04);
+        p.sw = rand(.5, 1.3);
+        p.ph = rand(0, Math.PI * 2);
+        p.img = pick(sprites);
+        p.a = rand(.55, .95);
+        return p;
+      }
+      function resize() {
+        W = innerWidth;
+        H = innerHeight;
+        cv.width = Math.round(W * DPR);
+        cv.height = Math.round(H * DPR);
+      }
+      function loop(t) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(3, (t - (last || t)) / 16.67);
+        last = t;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        const wind = Math.sin(t * .00023) * .4;
+        const v = vel();
+        for (const p of items) {
+          p.y += p.vy * dt - v * (.16 + p.s / 70);
+          p.x += (p.vx + wind + Math.sin(t * .001 * p.sw + p.ph) * .4) * dt;
+          p.rot += (p.vr + v * .0015) * dt;
+          p.flip += p.vf * dt;
+          if (p.y > H + 80 || p.x < -80 || p.x > W + 80) spawn(p, 'top');
+          else if (p.y < -90) spawn(p, 'bottom');
+          const c = Math.cos(p.rot), s = Math.sin(p.rot), f = Math.cos(p.flip);
+          ctx.globalAlpha = p.a;
+          ctx.setTransform(DPR * c, DPR * s, -DPR * s * f, DPR * c * f, DPR * p.x, DPR * p.y);
+          ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
+        }
+        ctx.globalAlpha = 1;
+      }
+      resize();
+      const items = Array.from({ length: small() ? 18 : 30 }, () => spawn(null, 'all'));
+      addEventListener('resize', resize);
+      requestAnimationFrame(loop);
+    }
+
     return {
       start() {
-        if (raf || REDUCED) return;
-        resize();
-        const n = small() ? 18 : 30;
-        items = Array.from({ length: n }, () => spawn(null, 'all'));
-        raf = requestAnimationFrame(loop);
-        addEventListener('resize', resize);
+        if (started || REDUCED) return;
+        started = true;
+        const cv = $('#petals');
+        if (!/^https?:$/.test(location.protocol) || !inHelper(cv)) onPage(cv);
       }
     };
   })();
@@ -556,6 +627,7 @@
       if (opened) return;
       opened = true;
       tl.stop();
+      L.Content.build();                // (already done, unless she tapped very quickly)
       L.Player.start();                 // must happen inside her tap so phones allow the music
       sfx('envelope');
       scene.classList.add('is-opening');
@@ -651,6 +723,7 @@
   function enterMain() {
     if (state.stage === 'main') return;
     state.stage = 'main';
+    L.Content.build();
     const env = $('#sceneEnvelope');
     const main = $('#main');
     window.scrollTo(0, 0);
