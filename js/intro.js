@@ -5,226 +5,34 @@
 (() => {
   'use strict';
   const L = window.Love;
-  const { CFG, $, rand, pick, sleep, clamp, shuffle, html, DPR, REDUCED, small,
-    HEART_PATH, HEART_SVG, state, sfx, burst, tilt, heartPt, Confetti, fmtDate, txt } = L;
+  const { CFG, $, $$, rand, sleep, clamp, html, REDUCED, small, HEART_SVG, state, sfx, burst, tilt, move, pop, Confetti, fmtDate, txt } = L;
 
   /* ------------------------------------------------------------------ */
   /*  1 · THE LOCK — glowing dust that gathers into a heart              */
+  /*  (js/draw.js draws it; here it only hears what should happen)       */
   /* ------------------------------------------------------------------ */
   const LockFX = (() => {
     const cv = $('#lockCanvas');
-    const ctx = cv.getContext('2d');
-    let W = 0, H = 0, parts = [], raf = 0, mode = 'idle', t0 = 0, last = 0, center = null, onDone = null, lastBeat = -1;
-
-    const sprite = (size, draw) => {
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      draw(c.getContext('2d'), size);
-      return c;
+    let tell = () => {}, room = false, thumpT = 0;
+    return {
+      init() { tell = L.Draw.on(cv, 'dust', {}, m => { if (m.room) room = true; }); },
+      // resolves once the heart has formed and has beaten twice
+      async formHeart(from) {
+        tell('gather', from);
+        const thump = () => { sfx('heartbeat'); thumpT = setTimeout(thump, 1000); };
+        thumpT = setTimeout(thump, 1590);
+        setTimeout(() => tell('room'), 2000);
+        await sleep(3400);
+      },
+      // Everything streams past like stars, and the heart opens like a window (when the dark room
+      // is already part of the drawing). Tells whether it opens.
+      warp() {
+        clearTimeout(thumpT);
+        tell('warp', { open: room });
+        return room;
+      },
+      stop() { clearTimeout(thumpT); tell('stop'); }
     };
-    const glow = sprite(64, (g, s) => {
-      const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-      r.addColorStop(0, 'rgba(255,255,255,1)');
-      r.addColorStop(.22, 'rgba(255,200,222,.95)');
-      r.addColorStop(.5, 'rgba(255,110,165,.3)');
-      r.addColorStop(1, 'rgba(255,110,165,0)');
-      g.fillStyle = r;
-      g.fillRect(0, 0, s, s);
-    });
-    const heartImg = sprite(64, (g, s) => {
-      g.translate(s / 2, s / 2);
-      g.scale(s / 30, s / 30);
-      g.translate(-12, -12.2);
-      g.shadowColor = 'rgba(255,120,170,.9)';
-      g.shadowBlur = 6;
-      g.fillStyle = '#ff9fbd';
-      g.fill(new Path2D(HEART_PATH));
-    });
-
-    const outline = Array.from({ length: 120 }, (_, i) => heartPt(i / 120 * Math.PI * 2));
-    function inside(x, y) {
-      let c = false;
-      for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-        const [xi, yi] = outline[i], [xj, yj] = outline[j];
-        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
-      }
-      return c;
-    }
-
-    function resize() {
-      W = innerWidth;
-      H = innerHeight;
-      cv.width = Math.round(W * DPR);
-      cv.height = Math.round(H * DPR);
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    }
-
-    function make(x, y, heart) {
-      if (heart == null) heart = Math.random() < .18;
-      return {
-        x, y,
-        vx: rand(-.12, .12), vy: -rand(.12, .55),
-        size: heart ? rand(9, 16) : rand(5, 16),
-        a: rand(.35, .9), tw: rand(0, 6.28), ts: rand(.0012, .003),
-        heart, hx: 0, hy: 0, ta: 1, tsz: 10, delay: 0
-      };
-    }
-
-    function init() {
-      resize();
-      const n = small() ? 70 : 120;
-      parts = Array.from({ length: n }, () => make(rand(0, W), rand(0, H)));
-      raf = requestAnimationFrame(loop);
-      addEventListener('resize', () => { if (raf) resize(); });
-    }
-
-    function formHeart(origin) {
-      return new Promise(resolve => {
-        const sc = Math.min(W * .026, H * .021, 15);
-        center = { cx: W / 2, cy: H / 2 + sc * 2.2, sc };
-        const targets = [];
-        const nOut = small() ? 170 : 230;
-        for (let i = 0; i < nOut; i++) {
-          const [hx, hy] = heartPt(i / nOut * Math.PI * 2);
-          targets.push({ hx: hx + rand(-.25, .25), hy: hy - 2.5 + rand(-.25, .25), edge: true });
-        }
-        const nIn = small() ? 110 : 160;
-        while (targets.length < nOut + nIn) {
-          const hx = rand(-16, 16), hy = rand(-12, 17);
-          if (inside(hx, hy)) targets.push({ hx: hx * .92, hy: (hy - 2.5) * .92, edge: false });
-        }
-        for (let i = parts.length; i < targets.length; i++) {
-          const p = make(origin.x, origin.y, Math.random() < .12);
-          const ang = rand(0, Math.PI * 2), sp = rand(2, 11);
-          p.vx = Math.cos(ang) * sp;
-          p.vy = Math.sin(ang) * sp;
-          p.a = 0;
-          parts.push(p);
-        }
-        shuffle(targets);
-        parts.forEach((p, i) => {
-          const tg = targets[i % targets.length];
-          p.hx = tg.hx;
-          p.hy = tg.hy;
-          p.ta = tg.edge ? rand(.75, 1) : rand(.3, .6);
-          p.tsz = tg.edge ? rand(9, 15) : rand(5, 9);
-          p.delay = rand(0, 380);
-        });
-        mode = 'form';
-        t0 = performance.now();
-        lastBeat = -1;
-        onDone = resolve;
-      });
-    }
-
-    // we fly right through the heart: everything streams past like stars
-    function warp() {
-      if (!center) center = { cx: W / 2, cy: H / 2, sc: 10 };
-      mode = 'warp';
-      t0 = performance.now();
-      for (const p of parts) {
-        const dx = p.x - center.cx, dy = p.y - center.cy;
-        const d = Math.hypot(dx, dy) || 1;
-        const sp = rand(1.2, 3.4);
-        p.vx = dx / d * sp;
-        p.vy = dy / d * sp;
-      }
-    }
-
-    function loop(now) {
-      raf = requestAnimationFrame(loop);
-      const dt = Math.min(2.5, (now - (last || now)) / 16.67) || 1;
-      last = now;
-      ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'lighter';
-      const el = now - t0;
-      let beat = 1;
-      if (mode === 'form' && el > 1500) {
-        const b = (el - 1500) % 1000;
-        beat = 1 + .075 * Math.exp(-Math.pow(b - 110, 2) / 2400) + .05 * Math.exp(-Math.pow(b - 340, 2) / 2400);
-        if (el > 1590) {
-          const cyc = Math.floor((el - 1590) / 1000);
-          if (cyc !== lastBeat) { lastBeat = cyc; sfx('heartbeat'); }
-        }
-      }
-      let fade = 1;
-      if (mode === 'warp') {
-        fade = clamp(1 - (el - 850) / 550, 0, 1);
-        if (el < 750) {
-          for (let k = 0; k < 4; k++) {
-            const a = rand(0, Math.PI * 2), r = rand(0, center.sc * 7), sp = rand(1, 3);
-            const p = make(center.cx + Math.cos(a) * r, center.cy + Math.sin(a) * r, false);
-            p.vx = Math.cos(a) * sp;
-            p.vy = Math.sin(a) * sp;
-            p.a = rand(.5, 1);
-            p.size = rand(4, 10);
-            parts.push(p);
-          }
-        }
-        ctx.lineCap = 'round';
-      }
-      for (let i = parts.length - 1; i >= 0; i--) {
-        const p = parts[i];
-        if (mode === 'idle') {
-          p.x += p.vx + Math.sin(now * .0006 + p.tw) * .15;
-          p.y += p.vy;
-          if (p.y < -20) { p.y = H + 20; p.x = rand(0, W); }
-          if (p.x < -20) p.x = W + 20;
-          else if (p.x > W + 20) p.x = -20;
-        } else if (mode === 'form') {
-          if (el > p.delay) {
-            const tx = center.cx + p.hx * center.sc * beat;
-            const ty = center.cy + p.hy * center.sc * beat;
-            const k = Math.min(.06, .012 + (el - p.delay) * .00004);
-            p.vx = (p.vx + (tx - p.x) * k) * .84;
-            p.vy = (p.vy + (ty - p.y) * k) * .84;
-            p.x += p.vx;
-            p.y += p.vy;
-            p.a += (p.ta - p.a) * .06;
-            p.size += (p.tsz - p.size) * .05;
-          } else {
-            p.x += p.vx;
-            p.y += p.vy;
-            p.vx *= .95;
-            p.vy *= .95;
-            p.a = Math.min(.9, p.a + .04);
-          }
-        } else {
-          const acc = Math.pow(1.085, dt);
-          p.vx *= acc;
-          p.vy *= acc;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 80) { parts.splice(i, 1); continue; }
-        }
-        const twinkle = mode === 'idle' ? .55 + .45 * Math.sin(now * p.ts + p.tw) : .85 + .15 * Math.sin(now * p.ts * 2 + p.tw);
-        const alpha = clamp(p.a * twinkle * fade, 0, 1);
-        if (alpha < .01) continue;
-        ctx.globalAlpha = alpha;
-        if (mode === 'warp') {
-          ctx.strokeStyle = p.heart ? '#ff9fbd' : '#ffd3e2';
-          ctx.lineWidth = Math.max(1, p.size * .22);
-          ctx.beginPath();
-          ctx.moveTo(p.x - p.vx * 2.4, p.y - p.vy * 2.4);
-          ctx.lineTo(p.x, p.y);
-          ctx.stroke();
-        }
-        ctx.drawImage(p.heart ? heartImg : glow, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      if (mode === 'form' && el > 3400 && onDone) { const done = onDone; onDone = null; done(); }
-      if (mode === 'warp' && el > 1500) stop();
-    }
-
-    function stop() {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      parts = [];
-      ctx.clearRect(0, 0, W, H);
-    }
-
-    return { init, formHeart, warp, stop, heart: () => center || { cx: W / 2, cy: H / 2, sc: 10 } };
   })();
 
   const Lock = (() => {
@@ -238,7 +46,7 @@
     // the lock texts can change on your admin page, so read them when needed
     const wrongList = () => (LK.wrongMessages && LK.wrongMessages.length ? LK.wrongMessages : ["Hmm, that's not it, love 🥺"]);
     const hintText = () => String(CFG.passwordHint || '').trim();
-    const tl = tilt($('#lockTilt'), $('#sceneLock'), 7);
+    const tl = tilt($('#lockTilt'), $('#sceneLock'), 7, $('.lock-glare i'));
     let entry = '', busy = false, fails = 0, done = false, hintShown = false, len = 6, dots = [];
 
     function makeDots(n) {
@@ -258,9 +66,7 @@
     function render() { dots.forEach((d, i) => d.classList.toggle('is-filled', i < entry.length)); }
     function say(text) {
       msgEl.textContent = text;
-      msgEl.classList.remove('is-shown');
-      void msgEl.offsetWidth;
-      msgEl.classList.add('is-shown');
+      pop(msgEl);
     }
     function showHint() {
       if (!hintText()) return;
@@ -273,6 +79,7 @@
 
     function press(k, btn) {
       if (busy || done) return;
+      Practice.wait();
       sfx('tap');
       if (btn) {
         const r = document.createElement('span');
@@ -338,14 +145,15 @@
       sfx('unlock');
       icon.classList.add('is-open');
       if (navigator.vibrate) navigator.vibrate(30);
-      // her name and words go in while the little lock opens (her chapters are built later,
-      // once the envelope is resting: see goEnvelope)
-      await sleep(140);
+      // her name and words go in once the little lock is open (her chapters are built later,
+      // while the envelope waits: see goEnvelope)
+      await sleep(640);
       try { L.Content.open(); } catch (err) { console.error(err); }
-      await sleep(810);
+      await sleep(310);
       const r = icon.getBoundingClientRect();
       card.classList.add('is-away');
       const heart = LockFX.formHeart({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      setTimeout(Envelope.soon, 2200);
       await sleep(1350);
       $('#lockHeartText').classList.add('is-shown');
       await heart;
@@ -367,180 +175,231 @@
     return {};
   })();
 
-  // the heavy part of the opening, building every chapter, happens while the envelope just
-  // sits there waiting for her "Yes" (and at the latest when she taps it)
-  function buildSoon() {
-    const go = () => {
-      try { L.Content.build(); } catch (err) { console.error(err); }
-      Envelope.wake();
-    };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
-    else setTimeout(go, 60);
-  }
-
   // from the lock, we fly through the glowing heart into the envelope
   function goEnvelope() {
     state.stage = 'envelope';
     const lock = $('#sceneLock');
     const env = $('#sceneEnvelope');
+    // her page is built in small steps while the envelope waits for her "Yes"
+    const arrived = () => {
+      lock.classList.remove('is-active', 'is-window', 'is-leaving');
+      LockFX.stop();
+      lock.hidden = true;
+      Envelope.wake();
+      L.Content.buildSoon();
+    };
     Petals.start();
+    Practice.end();
+    env.classList.remove('is-soon');
     if (REDUCED) {
       lock.classList.add('is-leaving');
       env.classList.add('is-active');
       Envelope.arrive();
-      setTimeout(() => {
-        lock.classList.remove('is-active', 'is-leaving');
-        LockFX.stop();
-        lock.hidden = true;
-        buildSoon();
-      }, 1150);
+      setTimeout(arrived, 1150);
       return;
     }
-    const h = LockFX.heart();
-    env.style.setProperty('--ixo', (h.cx - innerWidth / 2).toFixed(1) + 'px');
-    env.style.setProperty('--iyo', (h.cy - innerHeight / 2).toFixed(1) + 'px');
-    env.style.setProperty('--ih', Math.round(h.sc * 32 * 1.2 * .82) + 'px');
-    LockFX.warp();
+    // The dark room lies in front now, and its glowing heart opens like a window: the envelope
+    // is right behind it. (If the drawing isn't ready for that, the room just fades away.)
+    const opens = LockFX.warp();
     sfx('whoosh');
-    env.classList.add('is-active', 'is-iris');
+    lock.classList.add(opens ? 'is-window' : 'is-leaving');
+    env.classList.add('is-active', 'is-near');
+    env.classList.toggle('is-behind', opens);
     Envelope.arrive();
     setTimeout(() => {
-      env.classList.remove('is-iris');
-      lock.classList.remove('is-active');
-      LockFX.stop();
-      lock.hidden = true;
-      buildSoon();
+      env.classList.remove('is-near', 'is-behind');
+      arrived();
     }, 1650);
   }
 
   /* ------------------------------------------------------------------ */
+  /*  practice: while the page opens, everything that comes later is     */
+  /*  drawn once, far too faint to see. The very first time takes a      */
+  /*  phone a moment (it learns how to draw a turning padlock, a folding */
+  /*  paper, fireworks…). Now that is over before the lock appears, and  */
+  /*  nothing has to wait for it in the middle of the show               */
+  /* ------------------------------------------------------------------ */
+  const Practice = (() => {
+    const env = $('#sceneEnvelope'), letter = $('#unfold'), key = $('#envKey');
+    const LONGEST = 3000;                       // a slow phone does the rest while she looks at the lock
+    let t = 0, rest = 0, away = null, open = false;
+
+    // a piece of a scene is there for a moment, and turns a little
+    const piece = (scene, el) => () => {
+      const shut = el === key ? key : scene === letter ? letter : null;          // (these two aren't on the page yet)
+      if (shut) shut.hidden = false;
+      scene.classList.add('is-practice');
+      el.classList.add('is-now');
+      return () => {
+        el.classList.remove('is-now');
+        if (!$('.is-now', scene)) scene.classList.remove('is-practice');
+        if (shut) shut.hidden = true;
+      };
+    };
+    // a key that is tapped, and a heart that lights up
+    const tap = () => {
+      const w = document.createElement('div');
+      w.className = 'key-try';
+      w.innerHTML = `<span class="key is-pressed"><span class="key-ripple"></span></span><span class="pin-dot is-filled">${HEART_SVG}</span>`;
+      $('#lockCard').appendChild(w);
+      return () => w.remove();
+    };
+    // a little photo on a string and a paper heart, the way they'll hang around her greeting
+    // (a tiny picture stands in: her own photos only come once the code is right)
+    const tiny = new Image();
+    tiny.decoding = 'sync';
+    tiny.alt = '';
+    tiny.src = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDACgcHiMeGSgjISMtKygwPGRBPDc3PHtYXUlkkYCZlo+AjIqgtObDoKrarYqMyP/L2u71////m8H////6/+b9//j/2wBDASstLTw1PHZBQXb4pYyl+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj/wAARCAFAAUADASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAEDBP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAXAQEBAQEAAAAAAAAAAAAAAAAAAQIE/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8A7gEdAAIAAoAAAACAACgCAAAAAAKAAAAAIAAoAAAAAAAKAIyAVsAAAAVFAAAAAAEFRQAEAAAABUUAAQAAABRFAAAAAAEURQZAK2AAAAAAoAAAgAAqAKAAAAAgKgIoAAAAACoAoAAAgAAqAMxFVsAAAAAEURQAAAAAAURQAAABAAFEVAAAAAABRFEAAAAAAZKgragAACAACooAAAAAACoogAAAAAAqKAAAAIAICooAAAAAAMgFbUAQAAAAABQAAAABAAFAAAAAAABQBAAAAAAFAAAQABGQDTYqKgAAAAAAKigACAAAACooAAAAAAgqKAAAAAAAqKAAIAAyAVsABQAAEAAAARQAAAAAAAUAAAQAAABQAAAABBUAUAAAGQCtgACooAAAAgACiKgAAAAAAoiiAAAAAAKIoAAgAAACiKAADIBWwABUBFAAAAAAVAFAAAQABBUAUAAAAABUUQAAAAAAVFAABkArYAIAAoAAAAAAAKAIAAAAAAoCAAAAIAAoAAAAAAAKAIyAVsAAAAVFAAAAAAEFRQAAAAAAFRQABABAAAVFAAAAAAEFRQZAK2AAAAAAoAAAgAAACgAAAAAACKAAAAAAACgIAAgAAADJUVWwAAAAAFEUQAAAAABRFAAEAAAAURQAAAAAAURRAAABAABkqDTagAAIAAgqAKAAAAAAqAigAAAAAKgCgAACAACoAoAAAAAMgFbURRAAAAAAFEVAAAAEAAURQAAAAAAUAQAAAAABQAAAABGQCtiooAAAAAACooAAgAgAAKigAAAAACCooAAAAAACooAAgADIBWwAFAAAAAAAEUAAAAAAAFAQABAAAAFAAAAAAAEUAAAGQCtgACooAAAAgAAqKAAAAAAAqKIAAAIAAKIoAAAAgACiKAADIBWwABUBFAAAAAAVAFAAAEAAFQBQAAAAAFQQUAQAAAAVAFAB/9k=';
+    const photo = () => {
+      const w = document.createElement('div');
+      w.className = 'key-try';
+      w.innerHTML = `<div style="--cw:90;--len:20;--rot:-4deg;--c:#ff6b95"><span class="hang-card"><span class="hang-photo"></span></span><span class="hang-heart">${HEART_SVG}</span></div>`;
+      $('.hang-photo', w).appendChild(tiny);
+      $('#lockCard').appendChild(w);
+      return () => w.remove();
+    };
+    // one of each thing on her page that is hard to draw the first time: a record, a cover,
+    // a card with a reason, a cake and the flame of a candle, a piece of the photo heart and its
+    // glow, the evening that falls before the photos, a line that has only just begun to glow,
+    // a photo that is still far away, big letters, and words in a round corner
+    const samples = document.createElement('div');
+    samples.className = 'key-try';
+    samples.innerHTML = ['<span class="cf-disc"></span>',
+      '<span class="cf-item is-center"><span class="cf-cover"><span class="cf-tape"></span><span class="cf-img"></span><span class="cf-cap">♡</span></span></span>',
+      `<span class="r-face r-front"><span class="r-front-ring"></span>${HEART_SVG}</span>`,
+      '<svg viewBox="0 0 90 60"><linearGradient id="tryCake"><stop stop-color="#e483a0"/><stop offset=".2" stop-color="#f6b3c6"/><stop offset=".5" stop-color="#ffd4e0"/><stop offset=".8" stop-color="#f2a3b9"/><stop offset="1" stop-color="#d9809b"/></linearGradient><path d="M9 9V40A36 9 0 0 0 81 40V9Z" fill="url(#tryCake)"/><linearGradient id="tryIce"><stop stop-color="#fff"/><stop offset="1" stop-color="#ffe7ef"/></linearGradient><path d="M9 9L20 22L36 14L52 25L81 9Z" fill="url(#tryIce)"/><circle cx="45" cy="54" r="4" fill="url(#gWaxInner)"/><ellipse cx="45" cy="50" rx="30" ry="5" fill="#fff" opacity=".4"/></svg>',
+      '<span class="candle"><i class="flame"></i></span><span class="candle"></span>', '<span class="ph-tile"></span><span class="ph-tile"></span><span class="ph-tile"></span>',
+      '<span class="ph-glow"></span>', '<span class="memories"></span>', '<span class="try-soft"><b></b><b></b><b></b><i></i></span>',
+      `<span class="try-word">a</span><span class="try-word">a${HEART_SVG}</span>`, '<span class="try-round">hello</span>'].map(p => `<i class="try-part">${p}</i>`).join('');
+    $$('.cf-img, .ph-tile', samples).forEach(p => p.appendChild(tiny.cloneNode()));
+    const flat = tiny.cloneNode();             // (a picture of the other kind: a PNG)
+    flat.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAJElEQVR42mP4v/kYVRDDqEGjBo0aNGrQqEGjBo0aNGrQ8DAIAC8jaGqIMNcTAAAAAElFTkSuQmCC';
+    $('.ph-tile:last-child img', samples).src = flat.src;
+    // the usual ways to paint, side by side on two little patches (one for boxes, one for curves):
+    // so the graphics chip learns them all at once, not one after the other with each new piece
+    const patches = document.createElement('div');
+    patches.className = 'key-try';
+    patches.innerHTML = `<span class="try-patch">${'<i></i>'.repeat(10)}</span><span class="try-patch"><svg viewBox="0 0 320 320">
+      <linearGradient id="tryLin"><stop stop-color="#fff"/><stop offset="1" stop-color="#ffe7ef"/></linearGradient>
+      <linearGradient id="tryLong"><stop stop-color="#e483a0"/><stop offset=".2" stop-color="#f6b3c6"/><stop offset=".5" stop-color="#ffd4e0"/><stop offset=".8" stop-color="#f2a3b9"/><stop offset="1" stop-color="#d9809b"/></linearGradient>
+      <radialGradient id="tryRad"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="tryWide"><stop stop-color="#fff"/><stop offset=".2" stop-color="#fee"/><stop offset=".4" stop-color="#fdd"/><stop offset=".7" stop-color="#fcc"/><stop offset="1" stop-color="#fbb"/></radialGradient>
+      <path d="M4 4H316V200Q160 330 4 200Z" fill="url(#tryLin)"/><path d="M10 10H310V190Q160 320 10 190Z" fill="url(#tryLong)"/>
+      <path d="M20 40C120 300 200 300 300 40" fill="none" stroke="url(#tryLin)" stroke-width="16"/>
+      <circle cx="160" cy="120" r="60" fill="url(#tryRad)" opacity=".5"/><circle cx="160" cy="120" r="50" fill="url(#tryWide)"/>
+    </svg><i><svg viewBox="0 0 320 320"><path d="M4 4H316V200Q160 330 4 200Z" fill="url(#tryLin)"/><path d="M4 4L160 120L316 4V200Q160 330 4 200Z" fill="url(#tryLin)"/><path d="M20 40C120 300 200 300 300 40" fill="none" stroke="#fff" stroke-width="16"/></svg><b></b></i></span>`;
+    // …and how the screen itself shows a picture that moves inside round corners, or in a tilted frame
+    // (all of it or a part, see-through or not, right on the screen's own dots or between them)
+    const frames = document.createElement('div');
+    frames.className = 'try-frames';
+    frames.innerHTML = '<i><b></b></i>'.repeat(4) + '<u><b></b></u>'.repeat(7);
+    $$('.try-patch i:is(:nth-child(8), :nth-child(10)), .try-patch svg + i', patches).forEach(p => p.appendChild(flat.cloneNode()));
+    $('.try-patch i:nth-child(9)', patches).appendChild(tiny.cloneNode());
+    const dots = devicePixelRatio || 1;
+    [samples, frames, patches].forEach(w => w.style.setProperty('--dot', 1 / dots + 'px'));
+    // (a picture is kept in blocks of 64 dots: this one fills its blocks exactly)
+    const full = [64, 128, 192, 256].find(s => s * dots % 64 === 0) || 64;
+    frames.style.setProperty('--full', full + 'px');
+    // (they stand on the scene itself: the card is tilted a little, and nothing on it sits right on the dots)
+    const onScene = w => () => {
+      $('#sceneLock').append(w);
+      return () => w.remove();
+    };
+    // a whole scene, the way it will wait right before it comes
+    const whole = scene => () => {
+      if (scene === letter) scene.hidden = false;
+      scene.classList.add('is-soon');
+      return () => {
+        scene.classList.remove('is-soon');
+        if (scene === letter) scene.hidden = true;
+      };
+    };
+    const drawing = (kind, steps, o) => Array.from({ length: steps }, (_, i) => () => { L.Draw.practice(kind, o, i); });
+    const of = (scene, ...names) => names.map(n => piece(scene, $(n, scene)));
+    const vw = innerWidth, fw = vw < 900 ? clamp(vw * .48, 180, 360) : clamp(vw * .28, 300, 420);   // (as big as her bouquets will be)
+    const todo = [                               // what is drawn at the same time
+      [onScene(patches), ...drawing('dust', 2)],
+      [tap, whole(env), onScene(frames), ...drawing('dust', 4).slice(2)],
+      of(env, '.env-chain', '.env-lock', '.env-flap', '.env-front'),
+      of(env, '.env-letter', '.env-back', '.env-actions', '.env-key'),
+      [...of(letter, '.uf-mid', '.uf-bot', '.uf-top'), ...drawing('party', 2)],
+      [photo, onScene(samples)],
+      drawing('flowers', 5, { w: fw, h: fw * 1.375, dpr: L.DPR }),
+      [...drawing('fireworks', 3), ...drawing('petals', 1)],
+      [...drawing('fireworks', 3, { dark: true }), ...drawing('stars', 1)]
+    ];
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    const safely = f => { try { return f() || null; } catch (err) { console.error(err); return null; } };
+
+    // the curtain goes up: the lock appears
+    function show() {
+      if (open) return;
+      open = true;
+      html.classList.remove('is-opening', 'is-drawing');
+      t = setTimeout(next, 2200);
+    }
+    // what is left, one small step at a time (but not while she types)
+    function next() {
+      if (away) { away(); away = null; }
+      while (todo.length && !todo[0].length) todo.shift();
+      if (!todo.length) return;
+      if (performance.now() < rest) { t = setTimeout(next, 150); return; }
+      away = safely(todo[0].shift());
+      t = setTimeout(next, 170);
+    }
+    return {
+      async begin() {
+        const hearts = $$('.lock-wait svg'), all = todo.length;
+        const till = performance.now() + LONGEST;
+        // all her letters, also the ones that only come later (the patches don't need any,
+        // so they are drawn while the letters are still on their way)
+        const fonts = document.fonts ? Promise.all([...document.fonts].filter(f => /^U\+0+-/i.test(f.unicodeRange)).map(f => f.load())).catch(() => {}) : null;
+        while (!open && todo.length && performance.now() < till) {
+          const undo = todo.shift().map(safely);
+          await frame();
+          await frame();
+          await Promise.race([L.Draw.done(), sleep(900)]);
+          undo.forEach(f => f && f());
+          // one little heart after the other lights up
+          const far = 1 - Math.min(todo.length / all, (till - performance.now()) / LONGEST);
+          hearts.forEach((h, i) => { if (far > i * .3) h.classList.add('is-lit'); });
+          if (!open && !html.classList.contains('is-drawing')) {
+            await Promise.race([fonts, sleep(1500)]);
+            if (!open) html.classList.add('is-drawing');     // the lock itself is the next thing that is drawn
+          }
+        }
+        show();
+      },
+      // she's typing: the lock has to be there, and nothing may get in her way
+      wait() { rest = performance.now() + 450; show(); },
+      // the real thing comes now
+      end() {
+        clearTimeout(t);
+        todo.length = 0;
+        show();
+        clearTimeout(t);
+        next();
+      }
+    };
+  })();
+
+  /* ------------------------------------------------------------------ */
   /*  falling petals (they drift with her scrolling, too)                */
   /* ------------------------------------------------------------------ */
-  // They are drawn by a little helper beside the page (js/petals-worker.js), so they never
-  // take a moment away from her scrolling or the animations, and the page can rest
-  // completely while she just reads. Browsers that can't do that draw them here instead.
   const Petals = (() => {
     let started = false;
-    const COLORS = [['#ffe0e8', '#ffb3c6'], ['#fff0f4', '#ffc9d6'], ['#ffd1dc', '#ff8fab'], ['#fde2ff', '#f0b3dc'], ['#ffe7d9', '#ffb7a3']];
-    const vel = () => (state.stage === 'main' ? clamp(L.Scroll.vel, -60, 60) : 0);
-
-    function inHelper(cv) {
-      if (!cv.transferControlToOffscreen || !window.Worker || !window.OffscreenCanvas) return false;
-      let worker;
-      try {
-        worker = new Worker('js/petals-worker.js');
-        const off = cv.transferControlToOffscreen();
-        worker.postMessage({ type: 'start', canvas: off, w: innerWidth, h: innerHeight, dpr: DPR, small: small() }, [off]);
-      } catch (_) {
-        if (worker) worker.terminate();
-        return false;
-      }
-      // if the helper can't start after all, a fresh canvas takes over here on the page
-      worker.addEventListener('error', () => {
-        worker.terminate();
-        const fresh = cv.cloneNode();
-        cv.replaceWith(fresh);
-        onPage(fresh);
-      }, { once: true });
-      addEventListener('resize', () => worker.postMessage({ type: 'size', w: innerWidth, h: innerHeight }));
-      // her scrolling pushes them along (only sent while she scrolls)
-      let sent = 0;
-      L.Scroll.onFrame(() => {
-        const v = Math.round(vel() * 10) / 10;
-        if (v !== sent) { sent = v; worker.postMessage({ type: 'vel', v }); }
-        return false;
-      });
-      return true;
-    }
-
-    function onPage(cv) {
-      const ctx = cv.getContext('2d');
-      let W = 0, H = 0, last = 0;
-      function makeSprite([c1, c2]) {
-        const s = 64;
-        const c = document.createElement('canvas');
-        c.width = c.height = s;
-        const g = c.getContext('2d');
-        g.translate(s / 2, s / 2);
-        const r = s * .44;
-        g.beginPath();
-        g.moveTo(0, r);
-        g.bezierCurveTo(-r * 1.05, r * .3, -r * .8, -r * .85, -r * .16, -r);
-        g.lineTo(0, -r * .78);
-        g.lineTo(r * .16, -r);
-        g.bezierCurveTo(r * .8, -r * .85, r * 1.05, r * .3, 0, r);
-        g.closePath();
-        const lg = g.createLinearGradient(0, r, 0, -r);
-        lg.addColorStop(0, c2);
-        lg.addColorStop(1, c1);
-        g.fillStyle = lg;
-        g.fill();
-        g.strokeStyle = 'rgba(255,255,255,.45)';
-        g.lineWidth = 1.2;
-        g.beginPath();
-        g.moveTo(0, r * .85);
-        g.quadraticCurveTo(-r * .06, 0, 0, -r * .7);
-        g.stroke();
-        return c;
-      }
-      const sprites = COLORS.map(makeSprite);
-      function spawn(p, where) {
-        p = p || {};
-        p.x = rand(-20, W + 20);
-        p.y = where === 'all' ? rand(-H, H) : where === 'bottom' ? rand(H + 20, H + 70) : rand(-80, -20);
-        p.s = rand(11, 24) * (small() ? .85 : 1);
-        p.vy = rand(.4, 1.05);
-        p.vx = rand(-.25, .35);
-        p.rot = rand(0, Math.PI * 2);
-        p.vr = rand(-.025, .025);
-        p.flip = rand(0, Math.PI * 2);
-        p.vf = rand(.012, .04);
-        p.sw = rand(.5, 1.3);
-        p.ph = rand(0, Math.PI * 2);
-        p.img = pick(sprites);
-        p.a = rand(.55, .95);
-        return p;
-      }
-      function resize() {
-        W = innerWidth;
-        H = innerHeight;
-        cv.width = Math.round(W * DPR);
-        cv.height = Math.round(H * DPR);
-      }
-      function loop(t) {
-        requestAnimationFrame(loop);
-        const dt = Math.min(3, (t - (last || t)) / 16.67);
-        last = t;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, cv.width, cv.height);
-        const wind = Math.sin(t * .00023) * .4;
-        const v = vel();
-        for (const p of items) {
-          p.y += p.vy * dt - v * (.16 + p.s / 70);
-          p.x += (p.vx + wind + Math.sin(t * .001 * p.sw + p.ph) * .4) * dt;
-          p.rot += (p.vr + v * .0015) * dt;
-          p.flip += p.vf * dt;
-          if (p.y > H + 80 || p.x < -80 || p.x > W + 80) spawn(p, 'top');
-          else if (p.y < -90) spawn(p, 'bottom');
-          const c = Math.cos(p.rot), s = Math.sin(p.rot), f = Math.cos(p.flip);
-          ctx.globalAlpha = p.a;
-          ctx.setTransform(DPR * c, DPR * s, -DPR * s * f, DPR * c * f, DPR * p.x, DPR * p.y);
-          ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
-        }
-        ctx.globalAlpha = 1;
-      }
-      resize();
-      const items = Array.from({ length: small() ? 18 : 30 }, () => spawn(null, 'all'));
-      addEventListener('resize', resize);
-      requestAnimationFrame(loop);
-    }
-
     return {
       start() {
         if (started || REDUCED) return;
         started = true;
-        const cv = $('#petals');
-        if (!/^https?:$/.test(location.protocol) || !inHelper(cv)) onPage(cv);
+        const tell = L.Draw.on($('#petals'), 'petals');
+        // her scrolling pushes them along (only told while she scrolls)
+        let told = 0;
+        L.Scroll.onFrame(() => {
+          const v = state.stage === 'main' ? Math.round(clamp(L.Scroll.vel, -60, 60) * 10) / 10 : 0;
+          if (v !== told) { told = v; tell('wind', { v }); }
+          return false;
+        });
       }
     };
   })();
@@ -578,20 +437,30 @@
       return good.length ? good : fallback;
     };
     const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
-    const say = msg => { tease.textContent = msg; replay(tease, 'is-shown'); };
+    const say = msg => { tease.textContent = msg; pop(tease); };
     const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
     /* ---------- "No" flutters around all the time, and it can never be caught ---------- */
+    // It thinks its way out a little ahead, and the phone's graphics chip then flies it along
+    // that way: so it glides smoothly even while the phone is busy with something else.
     const No = (() => {
       const GAP = 10;                             // stays this far inside the screen
+      const STEP = 1000 / 60, KEEP = 3;           // it thinks in steps of a 60th of a second, and keeps every 3rd spot
+      const AHEAD = 2600, MORE = 1500;            // how far ahead (ms), and when it thinks on
       const sway = rand(0, 6);
-      let x = 0, y = 0, w = 0, h = 0;             // where it is
+      let x = 0, y = 0, w = 0, h = 0;             // where it is, at the end of the way so far
       let vx = 0, vy = 0, rx = 0, ry = 0;         // its stroll, and the rush of a dash (px per second)
-      let goal = null, until = 0, look = 0, last = 0, raf = 0;
+      let at = 0, way = [];                       // the time it gets there, and the way: [time, x, y, lean, vx, vy, rx, ry]
+      let goal = null, until = 0, flight = null, timer = 0, squish = -1e4, thought = 0;
       let tries = 0, lastTry = -1e4, loose = false, gone = false, mouse = null;
       let keep = { x: 0, y: 0, hw: 0, hh: 0 };    // the space around "Yes"
+      let rects = [], home = { left: 0, top: 0 };
       let tight = false;                          // no room to go around "Yes"
       const pace = () => (REDUCED ? 34 : (small() ? 105 : 150) * (1 + Math.min(tries, 8) * .06));
+      const clock = () => {                       // the clock the animations run on
+        const now = performance.now(), t = document.timeline ? +document.timeline.currentTime : 0;
+        return t && Math.abs(now - t) < 120 ? t : now;
+      };
 
       // things it should not stop on top of (weight = how much we mind)
       const avoid = [
@@ -604,6 +473,7 @@
         return ox > 0 && oy > 0 ? ox * oy : 0;
       }
 
+      // everything it needs to know about the screen, read in one go
       function measure() {
         const before = w;
         w = no.offsetWidth;
@@ -612,6 +482,8 @@
         const c = center(yes), s = parseFloat(yes.style.scale) || 1;
         keep = { x: c.x, y: c.y, hw: yes.offsetWidth * s / 2 + 14, hh: yes.offsetHeight * s / 2 + 12 };
         tight = Math.max(keep.x, innerWidth - keep.x) - keep.hw < w + GAP + 6;
+        rects = avoid.map(([el, wt]) => [el.getBoundingClientRect(), wt]);
+        home = row.getBoundingClientRect();
       }
       const onYes = (cx, cy) => Math.abs(cx - keep.x) < keep.hw + w / 2 && Math.abs(cy - keep.y) < keep.hh + h / 2;
       function blocked(gx, gy) {                  // would the straight way there cross "Yes"?
@@ -626,7 +498,6 @@
         const hw = w / 2, hh = h / 2, cx = x + hw, cy = y + hh;
         const x0 = GAP + hw, x1 = Math.max(x0, innerWidth - GAP - hw);
         const y0 = GAP + hh, y1 = Math.max(y0, innerHeight - GAP - hh);
-        const rects = avoid.map(([el, wt]) => [el.getBoundingClientRect(), wt]);
         let top = -Infinity;
         for (let i = 0; i < 40; i++) {
           const gx = tries ? rand(x0, x1) : clamp(keep.x + rand(-1, 1) * Math.min(innerWidth * .46, 400), x0, x1);
@@ -642,17 +513,8 @@
         until = t + 1200 + Math.hypot(goal.x - cx, goal.y - cy) / pace() * 1400;
       }
 
-      function draw(t) {
-        const o = row.getBoundingClientRect();
-        no.style.translate = `${(x - o.left).toFixed(1)}px ${(y - o.top).toFixed(1)}px`;
-        if (!REDUCED) no.style.rotate = `${(clamp((vx + rx) * .02, -11, 11) + Math.sin(t * .005) * 2.5).toFixed(2)}deg`;
-      }
-
-      function frame(t) {
-        raf = requestAnimationFrame(frame);
-        const dt = clamp((t - (last || t)) / 1000, 0, .05);
-        last = t;
-        if (t > look) { look = t + 450; measure(); }
+      // one little step on its way
+      function step1(t, dt) {
         const cx = x + w / 2, cy = y + h / 2;
         if (!goal || t > until || Math.hypot(goal.x - cx, goal.y - cy) < 30) choose(t);
         // soft curves, like a butterfly
@@ -698,7 +560,61 @@
         else if (x > right) { x = right; vx = -Math.abs(vx); rx = -Math.abs(rx) * .6; }
         if (y < GAP) { y = GAP; vy = Math.abs(vy); ry = Math.abs(ry) * .6; }
         else if (y > low) { y = low; vy = -Math.abs(vy); ry = -Math.abs(ry) * .6; }
-        draw(t);
+      }
+      const here = () => [at, x, y, clamp((vx + rx) * .02, -11, 11) + Math.sin(at * .005) * 2.5, vx, vy, rx, ry];
+
+      // the way goes on, up to this time
+      function think(end) {
+        for (let i = 1; at < end; i++) {
+          at += STEP;
+          step1(at, STEP / 1000);
+          if (i % KEEP === 0) way.push(here());
+        }
+        if (way[way.length - 1][0] < at) way.push(here());
+      }
+      // where it is on its way at this moment
+      function spot(t) {
+        let i = 0;
+        while (i < way.length - 2 && way[i + 1][0] <= t) i++;
+        const a = way[i], b = way[i + 1] || a, k = b === a ? 0 : clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
+        return a.map((v, j) => v + (b[j] - v) * k);
+      }
+      // from here on it goes another way
+      function turn(t) {
+        if (way.length) [, x, y, , vx, vy, rx, ry] = spot(t);
+        at = t;
+        way = [here()];
+      }
+
+      // a little squeeze when it dashes away
+      const squeeze = t => {
+        const k = (t - squish) / 340;
+        if (k < 0 || k >= 1) return '1 1';
+        return k < .5 ? `${(.84 + .52 * k).toFixed(3)} ${(1.12 - .4 * k).toFixed(3)}` : `${(1.2 - .2 * k).toFixed(3)} ${(.84 + .16 * k).toFixed(3)}`;
+      };
+      function fly(t) {
+        while (way.length > 2 && way[1][0] <= t) way.shift();            // what lies behind it is forgotten
+        const end = Math.max(way[way.length - 1][0], t + 1);
+        const spots = [spot(t)].concat(way.filter(p => p[0] > t));
+        spots[0][0] = t;
+        const old = flight;
+        flight = no.animate(spots.map(p => {
+          const f = { offset: clamp((p[0] - t) / (end - t), 0, 1), translate: `${(p[1] - home.left).toFixed(1)}px ${(p[2] - home.top).toFixed(1)}px` };
+          if (!REDUCED) { f.rotate = `${p[3].toFixed(2)}deg`; f.scale = squeeze(p[0]); }
+          return f;
+        }), { duration: end - t, fill: 'forwards' });
+        try { flight.startTime = t; } catch (_) { /* it starts by itself */ }
+        if (old) old.cancel();
+        clearTimeout(timer);
+        timer = setTimeout(on, MORE);
+      }
+      function on() {
+        if (gone) return;
+        const t = clock();
+        measure();
+        if (at < t + 40) turn(at < t ? t : at);           // (she was looking at something else for a while)
+        think(t + AHEAD);
+        fly(t);
       }
 
       // it leaves its place next to "Yes", and "Yes" glides to the middle
@@ -712,11 +628,10 @@
         no.classList.add('is-runaway');
         const shift = was - yes.getBoundingClientRect().left;
         if (!REDUCED && yes.animate && Math.abs(shift) > 1) {
-          yes.animate([{ translate: `${shift.toFixed(1)}px 0` }, { translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(.65, 0, .35, 1)' });
+          move(yes, [{ translate: `${shift.toFixed(1)}px 0` }, { translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(.65, 0, .35, 1)' });
         }
-        measure();
-        draw(0);
-        raf = requestAnimationFrame(frame);
+        turn(clock());
+        on();
       }
 
       // almost! it dashes away from her finger, with something new to say
@@ -726,39 +641,58 @@
         lastTry = now;
         tries++;
         free();
+        const t = clock();
+        turn(t);
         sfx('boing');
         const texts = lines('noTexts', NO_TEXTS), teases = lines('teases', TEASES);
         no.textContent = texts[tries % texts.length];
         yes.style.scale = String(1 + Math.min(tries, 6) * .1);
         say(teases[(tries - 1) % teases.length]);
         measure();
-        choose(now, { x: px, y: py });
-        if (REDUCED) { x = goal.x - w / 2; y = goal.y - h / 2; draw(0); return; }
-        const cx = x + w / 2, cy = y + h / 2;
-        const away = Math.hypot(cx - px, cy - py) || 1, to = Math.hypot(goal.x - cx, goal.y - cy) || 1;
-        const ux = (cx - px) / away * .45 + (goal.x - cx) / to * .8;
-        const uy = (cy - py) / away * .45 + (goal.y - cy) / to * .8;
-        const push = (small() ? 1050 : 1500) / (Math.hypot(ux, uy) || 1);
-        rx = ux * push;
-        ry = uy * push;
-        if (no.animate) no.animate([{ scale: '.84 1.12' }, { scale: '1.1 .92' }, { scale: '1' }], { duration: 340, easing: 'ease-out' });
+        choose(t, { x: px, y: py });
+        if (REDUCED) { x = goal.x - w / 2; y = goal.y - h / 2; }
+        else {
+          const cx = x + w / 2, cy = y + h / 2;
+          const away = Math.hypot(cx - px, cy - py) || 1, to = Math.hypot(goal.x - cx, goal.y - cy) || 1;
+          const ux = (cx - px) / away * .45 + (goal.x - cx) / to * .8;
+          const uy = (cy - py) / away * .45 + (goal.y - cy) / to * .8;
+          const push = (small() ? 1050 : 1500) / (Math.hypot(ux, uy) || 1);
+          rx = ux * push;
+          ry = uy * push;
+          squish = t;
+        }
+        way = [here()];
+        think(t + AHEAD);
+        fly(t);
       }
 
       // how far a finger (or the mouse) is from it
       function gapTo(px, py) {
-        const r = no.getBoundingClientRect();
-        return Math.hypot(Math.max(r.left - px, 0, px - r.right), Math.max(r.top - py, 0, py - r.bottom));
+        let l, t, r, b;
+        if (loose && way.length) { [, l, t] = spot(clock()); r = l + w; b = t + h; }
+        else ({ left: l, top: t, right: r, bottom: b } = no.getBoundingClientRect());
+        return Math.hypot(Math.max(l - px, 0, px - r), Math.max(t - py, 0, py - b));
       }
       function approach(e) {
-        if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY };
+        const isMouse = e.pointerType === 'mouse';
+        if (isMouse) mouse = { x: e.clientX, y: e.clientY };
         if (gone || step !== 'ask' || !scene.classList.contains('is-active')) return;
         if (e.target.closest && e.target.closest('#btnYes, #envLock')) return;
-        if (gapTo(e.clientX, e.clientY) < (e.pointerType === 'mouse' ? 36 : 26)) dodge(e.clientX, e.clientY);
+        const far = gapTo(e.clientX, e.clientY);
+        if (far < (isMouse ? 36 : 26)) { dodge(e.clientX, e.clientY); return; }
+        const now = performance.now();
+        if (isMouse && loose && far < 130 && now - thought > 180) {        // the mouse comes closer: think again
+          thought = now;
+          turn(clock());
+          on();
+        }
       }
       const mouseLeft = () => { mouse = null; };
       document.addEventListener('pointerdown', approach, { passive: true });
       document.addEventListener('pointermove', approach, { passive: true });
       html.addEventListener('mouseleave', mouseLeft);
+      const resized = () => { if (loose) { turn(clock()); on(); } };
+      addEventListener('resize', resized);
       no.addEventListener('click', () => {        // from a keyboard (a finger was already dodged)
         if (step !== 'ask' || performance.now() - lastTry < 600) return;
         const c = center(no);
@@ -767,9 +701,11 @@
 
       return {
         start: () => { if (step === 'ask') free(); },
+        dodged: () => performance.now() - lastTry < 600,
         leave() {
           gone = true;
-          cancelAnimationFrame(raf);
+          clearTimeout(timer);
+          removeEventListener('resize', resized);
           document.removeEventListener('pointerdown', approach);
           document.removeEventListener('pointermove', approach);
           html.removeEventListener('mouseleave', mouseLeft);
@@ -800,7 +736,7 @@
         if (up) {
           stage.style.translate = `0 ${-up.toFixed(1)}px`;
           if (first === true && !REDUCED && stage.animate) {
-            stage.animate([{ translate: '0 0' }, { translate: `0 ${-up.toFixed(1)}px` }], { duration: 800, easing: 'cubic-bezier(.65, 0, .35, 1)' });
+            move(stage, [{ translate: '0 0' }, { translate: `0 ${-up.toFixed(1)}px` }], { duration: 800, easing: 'cubic-bezier(.65, 0, .35, 1)' });
           }
         }
         home = { x: innerWidth / 2 - w / 2, y: Math.max(10, Math.min(y0 - up, bottom)) };
@@ -842,15 +778,15 @@
       function showWay() {
         if (used || grab || step !== 'key') return;
         const o = center(hole);
-        const a = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-        const b = `${(o.x - w / 2).toFixed(1)}px ${(o.y - h * TIP).toFixed(1)}px`;
+        const a = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        const b = `translate(${(o.x - w / 2).toFixed(1)}px, ${(o.y - h * TIP).toFixed(1)}px)`;
         ghost.removeAttribute('hidden');
         ghost.getAnimations().forEach(n => n.cancel());
-        ghost.animate([
-          { translate: a, opacity: 0 },
-          { translate: a, opacity: .5, offset: .16, easing: 'cubic-bezier(.45, 0, .3, 1)' },
-          { translate: b, opacity: .5, offset: .74 },
-          { translate: b, opacity: 0 }
+        move(ghost, [
+          { transform: a, opacity: 0 },
+          { transform: a, opacity: .5, offset: .16, easing: 'cubic-bezier(.45, 0, .3, 1)' },
+          { transform: b, opacity: .5, offset: .74 },
+          { transform: b, opacity: 0 }
         ], { duration: 2000 });
         guide(4300);
       }
@@ -932,7 +868,7 @@
         if (!ready || used) return;
         helps++;
         if (helps >= 3) { use(); return; }
-        replay(hint, 'is-pulse');
+        move(hint, [{ transform: 'none' }, { transform: 'scale(1.09)', offset: .35 }, { transform: 'none' }], { duration: 700, easing: 'ease' });
         showWay();
       }
 
@@ -966,7 +902,7 @@
         const dx = from.left + from.width / 2 - to.left - to.width / 2;
         const dy = from.top + from.height * .03 - to.top - to.height * .03;
         const T = clamp(Math.hypot(dx, dy) * 2.2, 200, 800);
-        key.animate([
+        move(key, [
           { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${(from.width / (to.width || 1)).toFixed(3)})` },
           { transform: 'none' }
         ], { duration: T, easing: 'cubic-bezier(.4, 0, .2, 1)' });
@@ -990,11 +926,13 @@
       sfx('envelope');
       scene.classList.add('is-opening');
       env.classList.add('is-open');
+      setTimeout(() => env.classList.add('is-flapped'), REDUCED ? 0 : 800);        // the flap stands up: behind the letter now
       if (REDUCED) {
         await sleep(1400);
         enterMain();
         return;
       }
+      setTimeout(Unfold.soon, 350);
       await sleep(2250);
       await Unfold.play();
     }
@@ -1003,7 +941,7 @@
     function sayYes() {
       if (step !== 'ask') return;
       step = 'key';
-      L.Content.build();                // (already done, unless she tapped very quickly)
+      L.Content.build(1);               // her songs, at least (all of it is ready by now, unless she tapped very quickly)
       // phones only play music that a tap has started, and this is that tap: her song gets
       // ready now without a sound, and begins when the padlock opens
       try { L.Player.prime(); } catch (err) { console.error(err); }
@@ -1011,16 +949,22 @@
       burst(c.x, c.y, 10, { spread: 90, rise: 80, size: [12, 24] });
       No.leave();
       scene.classList.add('has-key');
+      yes.style.scale = '.6';
+      yes.tabIndex = -1;
+      yes.setAttribute('aria-hidden', 'true');
       question.textContent = words('keyTitle', 'This key is yours, my love');
       hint.textContent = words('keyHint', 'hold it and drag it to the padlock ♡');
       tease.textContent = '';
-      replay(question, 'is-new');
+      pop(question, 700);
       Key.fall();
+      setTimeout(Unfold.lay, 500);
     }
-    // only a tap that began on "Yes" is a yes ("No" may have jumped away from under her finger)
+    // a tap that was meant for "No" is never a yes ("No" may have jumped away from under her finger)
     let down = null;
     scene.addEventListener('pointerdown', e => { down = e.target; }, { passive: true, capture: true });
-    yes.addEventListener('click', e => { if (!e.detail || !down || yes.contains(down)) sayYes(); });
+    yes.addEventListener('click', e => {
+      if (!e.detail || !down || yes.contains(down) || !(no.contains(down) || No.dodged())) sayYes();
+    });
 
     $('#envLockBtn').addEventListener('click', () => {
       if (step === 'open') return;
@@ -1033,6 +977,11 @@
     L.later(() => { no.textContent = lines('noTexts', NO_TEXTS)[0]; });
 
     return {
+      // drawn already, far too faint to see, just before the glowing heart opens
+      soon() {
+        Practice.end();
+        if (state.stage === 'lock') scene.classList.add('is-soon');
+      },
       arrive() { arrived = performance.now(); },
       // once everything rests, "No" starts to wander (and never stops)
       wake() { setTimeout(No.start, Math.max(300, arrived + 2900 - performance.now())); }
@@ -1049,17 +998,29 @@
     L.later(() => {
       const [first, rest] = L.titleParts(txt('hero.title', 'Happy Monthsary'));
       const happy = $('#ufHappy'), month = $('#ufMonth');
-      happy.textContent = first;
+      L.bigWords(happy, first);
       happy.hidden = !first;
       month.textContent = rest;
       L.splitChars(month);
       $('#ufDate').textContent = fmtDate(new Date());
     });
 
+    // Two small steps ahead of time: it finds its place while her key falls, and is drawn, far
+    // too faint to see, while the envelope opens. Then it only has to move.
+    function lay() {
+      if (box.classList.contains('is-on') || state.stage === 'main') return;
+      box.classList.add('is-laid');
+      box.hidden = false;
+    }
+    function soon() {
+      box.classList.replace('is-laid', 'is-soon');
+    }
+
     async function play() {
       const src = $('#envLetter');
       const er = src.getBoundingClientRect();
       box.hidden = false;
+      box.classList.remove('is-laid', 'is-soon');
       const mr = $('.uf-mid', paper).getBoundingClientRect();
       const s = er.width / (mr.width || 1);
       const dx = (er.left + er.width / 2) - (mr.left + mr.width / 2);
@@ -1090,16 +1051,17 @@
       await sleep(2100);
       box.classList.add('is-zoom');
       enterMain();
-      await sleep(1100);
+      await sleep(GONE);
       box.hidden = true;
       box.classList.remove('is-on', 'is-zoom', 'is-revealed');
     }
-    return { play };
+    return { lay, soon, play };
   })();
 
   /* ------------------------------------------------------------------ */
   /*  3 · into our little world                                          */
   /* ------------------------------------------------------------------ */
+  const GONE = 1030;            // by then the envelope and the letter have faded (see .is-leaving and .is-zoom)
   function enterMain() {
     if (state.stage === 'main') return;
     state.stage = 'main';
@@ -1107,9 +1069,6 @@
     const env = $('#sceneEnvelope');
     const main = $('#main');
     window.scrollTo(0, 0);
-    html.classList.remove('no-scroll');
-    main.inert = false;
-    main.removeAttribute('inert');
     main.removeAttribute('aria-hidden');
     main.classList.add('is-entered');
     env.classList.add('is-leaving');
@@ -1119,8 +1078,8 @@
     setTimeout(() => {
       env.classList.remove('is-active', 'is-leaving');
       env.hidden = true;
-    }, 1250);
+    }, GONE);
   }
 
-  Object.assign(L, { LockFX, Lock, Petals, Envelope, Unfold, enterMain });
+  Object.assign(L, { LockFX, Lock, Practice, Petals, Envelope, Unfold, enterMain });
 })();

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="no-scroll">
+<html lang="en" class="is-opening">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -50,6 +50,14 @@
       <stop offset="0" stop-color="#b3244f"/>
       <stop offset="1" stop-color="#7c1234"/>
     </radialGradient>
+    <radialGradient id="gWaxShade">
+      <stop offset=".3" stop-color="#500a23" stop-opacity=".3"/>
+      <stop offset=".44" stop-color="#500a23" stop-opacity=".25"/>
+      <stop offset=".58" stop-color="#500a23" stop-opacity=".15"/>
+      <stop offset=".72" stop-color="#500a23" stop-opacity=".05"/>
+      <stop offset=".86" stop-color="#500a23" stop-opacity=".008"/>
+      <stop offset="1" stop-color="#500a23" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="gLeaf" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#5f8c60"/>
       <stop offset="1" stop-color="#a3c79b"/>
@@ -70,9 +78,7 @@
       <stop offset="0" stop-color="#f2a5ba"/>
       <stop offset="1" stop-color="#f9c7d4"/>
     </linearGradient>
-    <filter id="fEnvShadow" x="-10%" y="-25%" width="120%" height="150%">
-      <feDropShadow dx="0" dy="-1.4" stdDeviation="1.8" flood-color="#6d1a3c" flood-opacity=".22"/>
-    </filter>
+    <path id="plHeart" d="M60 143C22 115 6 95 6 77c0-16 12-26 27-26 12 0 21 7 27 17 6-10 15-17 27-17 15 0 27 10 27 26 0 18-16 38-54 66z"/>
   </defs>
 
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
@@ -134,10 +140,11 @@
 <section class="scene scene-lock is-active" id="sceneLock" aria-label="Enter the secret code">
   <canvas class="lock-canvas" id="lockCanvas" aria-hidden="true"></canvas>
   <p class="lock-heart-text script" id="lockHeartText" aria-hidden="true" data-her-name>My Love</p>
+  <p class="lock-wait" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg><svg viewBox="0 0 24 24"><use href="#i-heart"/></svg></p>
 
   <div class="lock-tilt" id="lockTilt">
     <div class="lock-card" id="lockCard">
-      <span class="lock-glare" aria-hidden="true"></span>
+      <span class="lock-glare" aria-hidden="true"><i></i></span>
       <div class="lock-icon" id="lockIcon" aria-hidden="true">
         <svg class="lock-svg" viewBox="0 0 120 150">
           <path class="lock-shackle" d="M38 76V41a22 22 0 0 1 44 0v35" fill="none" stroke="url(#gGold)" stroke-width="9" stroke-linecap="round"/>
@@ -194,16 +201,20 @@
             <span class="fold-name script" data-her-name>My Love</span>
             <span class="fold-heart" aria-hidden="true">♡</span>
           </div>
+          <!-- (the soft shadows on the paper and behind the padlock are tiny pictures: a blur would keep a phone busy) -->
           <div class="env-front" aria-hidden="true">
             <svg viewBox="0 0 300 200" preserveAspectRatio="none">
+              <image href="data:image/webp;base64,UklGRmACAABXRUJQVlA4TFQCAAAvlUAPECchEEji2J92gmkbngnIhktCUdtGzKPSzR5/whNCRP8nQO8gT0BSZAV0ssBCpMNOVBXjJMoHsmqAJEmS7bapqif5/hfWmwWgj0kA64iYAB6q+jyEJY9T9OOjh6Hm/ve5YJ4EpfP57yMcfAbiMvfu82MpT9FM9t7+W6t8CFqw92wnT7w9tepzBeKY1SNYK1eMnHYUBu9K6FT5XrBKnNvKtUqQ+QbEKrlrrVL5rWKld6S2KuF3IFnp3FCtVP5WDinjjSidyt8LMLNn5j6oVgn+HSAzs2fPXWiVyn8WYO5CrVXCfwNkZrZzC1UqLykwo1endiovcl7CXBnWKnlpqZQL1yp9Oau8KrVWCS8GCDN75qI6Km8oMLO9HrWj8hbnkzDXgrVK3limlEvVKn0zqrwOtVYJbwXkSp3L6KC8vVrlFai1UrkA5ESYd8POuM6Z2bNnfB/RSuU65Xjgjay1ErwOwMOemXexU+ViBYbZ+y1UW0vliuVsXg87Kl4RMOwAfCXRVilXLTApL61WS8GrAqTUF7Lzw5ULDLP3vIZqa6lcHCBn8wrYUbnHYQbA/yPaWin3KDij/G+tMvAeOJD9J2tVyI0KrfwP6oneC5ClMH+DVSr3a64E8DdirZVyx4IzW36vVgbeEQcmf2WtVchtC5Qnc6JapXcGaBkMA0itUrl7q8Svk+UJ9y9WMntTVoL3h2j5DSLPULVmBnXLg1RkkAF8CuMM3ys+g3HPHow9GOIDGNjzNZjMHojAuxtm7w0e9tcMaOCtDXv2HkiB4Ws2oIjvBQ==" x="0" y="-8" width="300" height="124" preserveAspectRatio="none"/>
               <path d="M0 0L146 104Q150 107 146 110L0 200Z" fill="url(#gEnvL)"/>
               <path d="M300 0L154 104Q150 107 154 110L300 200Z" fill="url(#gEnvR)"/>
-              <path d="M0 200L144 97Q150 92 156 97L300 200Z" fill="url(#gEnvB)" filter="url(#fEnvShadow)"/>
+              <image href="data:image/webp;base64,UklGRkQCAABXRUJQVlA4TDcCAAAvs8AREIDcNpIkyQ/6b2l19XROdWbs8WpbeRgGAFA2vTTbts0WI7eRFKl6FgbW16UX4P7jAgAgCABhj0CYQCIRYBBI2iAigycS8RhEKGeBCJWnNFgsBiWPioApewlMsc7u8fk8dr2YQYjYCcBkrsLs8vkxzO9zmRVcMgzk0/B0odbm8WNb/B6bRkjHh8MAiMSSGZ1X7618TqOMRYKBbBpfZXGj2MegbouKv7BgGkOsd3hvvR86vY4dS6Vxloau9ljowjgLi6TRhBqbB8VKQS+MtrBAmnTTHvIRM0hZJAiIp2FYDQuj6QraM2bXbVgSzVTQSphpw4JpX2IZNENB+xqLpH2L8RY2X7M/a4ewHNqpWTcsinYUy6GdxIgQMPJZs6IdxigIGEF7BZunPU97CRuuZcMAiFjTsmEgQilpb2NDtQZYe01e0d7G5BfWWxNUtDbYLK0RNkjrhY3R2mEztIbYAK0fJriw7lpbrJGmXNpqzWthygtrrDXHumrtsQ6a9VkbgfXThmDdtDFYK20KJrqwPtowrIk2CbPu2Aua4947s9OxY+9rQ7GTmqiiZcMAmFTTRmOHNHVBG4ypN+wdLQD2hhYBO67FwM5qKTASDBzUwmAVjVnSkmAS5sLOaFEw84Y9aHSRtqAFwugL+6SxS1okjL2wr7Ro2KZJ9I5U0yp/gV3Y/unL6UX9EYN6ndvdGpEl1VsdzphxWPVSFpHEEsoUyqBRyIQsEkKi0MKGQkIAEIobEMAlDg4A" x="0" y="84" width="300" height="120" preserveAspectRatio="none"/>
+              <path d="M0 200L144 97Q150 92 156 97L300 200Z" fill="url(#gEnvB)"/>
             </svg>
             <span class="env-to">to: <span data-her-name>my love</span> ♡</span>
           </div>
           <div class="env-flap" aria-hidden="true">
             <svg viewBox="0 0 300 116" preserveAspectRatio="none">
+              <image href="data:image/webp;base64,UklGRoQCAABXRUJQVlA4THgCAAAvn0AREJ8hEEji2N92gWkbngnIhkdCUdtIzmN74094924gRPR/Aho5ZhjjdyIiM7MnAtD+RggCWEPmAZQcSXIkSeaR1f9/cJepHrKaVZIlp4iYgPxXPvdjvjeTydwKM/OdydpmmbkNZhj9RtbaHmvibZhIwG/MWtualfsoL7+aWY/Hx8fj4+PxuAUCBfNdk9m2tdbcAbXPlPke6qyZmctTeXaG/FDAzEzm4gwtmW3iD0TIzJq5NKVltjX5RcFkW2suTCjO2ia/KuC2zZq5KMXWta3JLwVwPdaWuSRTnszaVn5dBTP7SxJAzZ8COJl4NSq0YP5agMzkcrUF8/cKmtFrUfbq3yURELwSaYt5WwGKeg0qFHwn3XEd7H2nRGnLVdAW8+6CyYyem8pe8/5CTczJC63miAoQ8MyEFtQjJEEE9axUAM1xtS0Yz8gILebIqlA8JymoHil5Bedj4EWOr7Sonok8pUVzigKFnCoUMOeoutPz0J3qOSRRWlTPQJUWzakCFHOKUoCcq7pDj6fs1HPZSwseTWgxp6xAVY+jWsCzilA4FhTMSSUqlCNRUHPiL4r6fip9kZOXFzmgUDBnr1IA301eqGe3l7b6XtoWc5EqBfVdVCh6NbwTF5NEaHkfWjDXqlBQ/0qFguZytYD5c4BqrleFFvwbpQX1epIogOpvqQJoLhtaML8utJDr1kiL/o7SYvS6kshLf0NemqtXWlS/J0qL5gYKLbMy3zClBXMHVYHZf6EFUL0DSYQ6mWSSqKUFcyMFMvMitARzJ1XU7IEmS70TSaSiTTDZttxPbfv8TJLtseaWwPPzM1nbmtxU6ROTyW2JmP+bAw==" x="-10" y="-10" width="320" height="140" preserveAspectRatio="none"/>
               <path d="M8 0H292Q300 0 295 4L158 110Q150 116 142 110L5 4Q0 0 8 0Z" fill="url(#gEnvFlap)" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>
             </svg>
           </div>
@@ -212,9 +223,10 @@
             <div class="pl-hang">
               <button class="pl-btn" id="envLockBtn" type="button" aria-label="The padlock">
                 <svg class="pl-svg" viewBox="0 0 120 150" aria-hidden="true">
+                  <image href="data:image/webp;base64,UklGRgQDAABXRUJQVlA4TPcCAAAvR8ATEAmFadtIJC0f+PYf+DpERP8nQH9VlbTwpkrBXyXuMhQBGDKP7iYiws6Gw0Vct8O3JEmWJEm2lc/9/39sFhGWHn1/QmA1AhioGRGQEPF/MxPwj/Hf3T/wjfpFIcIfFvVLkpLrJL8y+hJbufZxraSQkRJ9WJLKH3S7zp0+KslxpBt1FtInqZxS0zQnZcoHh47K2rLqnDD0OaqcsNmUcypT+digQ9v+0Ia6YNCnoKTt3d6bU5e95ZPT0bvtfbepzqnitX1KKNj7vu+gOucEL+wTmiT27t1mWqfTibFpHyAR295tlqU6FVszfz0kbrZZ09ItzOjvRJKMO8tyRzaG/oaShG0zmCBVsJm/3tWNjbmP8tW2v9DSrdjGYAiiYi6btUckp47YeGU0jcyhmHd7zTzZ0unkYN41actqpnWE1969s/aAVKcO5mVxlut6WZyLd3u3mZ+3nKpD89pS0jSzTanGu22v9TNJp9K8xrqV2RVyNNv2mu1nusdmJp0SZntnkmq21zY/anFKzGw4quP6bvOiRGZ7mR9HKmymI6NkVqpzklq2GfsRKde5JDjCFCmihs082CKNsYrQzSqqRTRjHs03p9xH5uuafHdP3LbL10EYunyz3Ty6y0Jf0XJdvjusS0+smRay7uSnyzCk9YCZwUFf/TjDS0vy4+Eytcrz2damy7Ob17VEz2Rmcz3qidlsOFIebjMvSukBs6t0fcy2ma7y8zF7DUd5/oac5NndS4eeybw23T8zm9eLo78wL+UoPbFs22tL9VTvZulU2RPX0LelH0idc06Vx3ONb6R1s29Vp9BTCuIL1GSy7fJtnxkpZTLMhpIP7AtSRdnc+Kr+3nVfXMt1tzcf2oVt7ivsq003/S1dtrHduLHtfcfmwzdjSmYbko/fZjOFjZU+bmO3uZ/Uafukud6862alTmGfc395t92U09UvvNyib/6C4cbkcuI3xOy1oZxU+wVSbCa983uDGbLt9xC+Yr+INtfMrw/zz3D+Px8A" x="-30" y="-6" width="180" height="200" preserveAspectRatio="none"/>
                   <path class="pl-shackle" d="M38 78V42a22 22 0 0 1 44 0v36" fill="none" stroke="url(#gGold)" stroke-width="9.5" stroke-linecap="round"/>
-                  <path d="M60 143C22 115 6 95 6 77c0-16 12-26 27-26 12 0 21 7 27 17 6-10 15-17 27-17 15 0 27 10 27 26 0 18-16 38-54 66z" fill="url(#gWax)"/>
-                  <path d="M60 143C22 115 6 95 6 77c0-16 12-26 27-26 12 0 21 7 27 17 6-10 15-17 27-17 15 0 27 10 27 26 0 18-16 38-54 66z" transform="translate(60 95) scale(.87) translate(-60 -95)" fill="none" stroke="#ffd9b0" stroke-opacity=".5" stroke-width="1.8"/>
+                  <use href="#plHeart" fill="url(#gWax)"/>
+                  <use href="#plHeart" transform="translate(60 95) scale(.87) translate(-60 -95)" fill="none" stroke="#ffd9b0" stroke-opacity=".5" stroke-width="1.8"/>
                   <ellipse cx="30" cy="69" rx="12" ry="6" fill="#fff" opacity=".3" transform="rotate(-38 30 69)"/>
                   <circle cx="60" cy="96" r="18" fill="url(#gGold)" stroke="#6d3d12" stroke-opacity=".45" stroke-width="1.2"/>
                   <g fill="#3d0a1e"><circle cx="60" cy="91" r="6.6"/><path d="M56.4 94l-2.2 14h11.6l-2.2-14z"/></g>
@@ -277,18 +289,18 @@
 
 
 <!-- ═════════════════════════════  3 · OUR LITTLE WORLD  ═════════════════════════════ -->
-<main class="main" id="main" aria-hidden="true" inert>
+<main class="main" id="main" aria-hidden="true">
 
   <!-- Happy Monthsary -->
-  <section class="hero" id="hero" data-chapter="Happy Monthsary">
+  <section class="hero is-offscreen" id="hero" inert data-chapter="Happy Monthsary">
     <div class="hero-bg" aria-hidden="true">
-      <span class="blob blob--1"></span>
-      <span class="blob blob--2"></span>
-      <span class="blob blob--3"></span>
+      <img class="blob blob--1" alt="" src="data:image/webp;base64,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">
+      <img class="blob blob--2" alt="" src="data:image/webp;base64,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">
+      <img class="blob blob--3" alt="" src="data:image/webp;base64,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">
     </div>
     <canvas class="hero-fireworks" id="heroFireworks" aria-hidden="true"></canvas>
-    <svg class="bouquet bouquet--left" id="bouquetLeft" aria-hidden="true"></svg>
-    <svg class="bouquet bouquet--right" id="bouquetRight" aria-hidden="true"></svg>
+    <canvas class="bouquet bouquet--left" id="bouquetLeft" aria-hidden="true"></canvas>
+    <canvas class="bouquet bouquet--right" id="bouquetRight" aria-hidden="true"></canvas>
     <div class="hang" id="heroHang"></div>
 
     <div class="hero-content" id="heroContent">
@@ -308,7 +320,7 @@
   </section>
 
   <!-- Together -->
-  <section class="section together" id="together" data-chapter="Together">
+  <section class="section together is-offscreen" id="together" inert data-chapter="Together">
     <header class="sec-head fx3d">
       <p class="eyebrow">since <span id="sinceDate"></span></p>
       <h2 class="sec-title script split" data-text="together.title">Together for</h2>
@@ -332,7 +344,7 @@
   </section>
 
   <!-- Our story -->
-  <section class="section story" id="story" data-chapter="Our story">
+  <section class="section story is-offscreen" id="story" inert data-chapter="Our story">
     <header class="sec-head fx3d">
       <p class="eyebrow">chapter one</p>
       <h2 class="sec-title script split" data-text="story.title">Our Story</h2>
@@ -344,7 +356,7 @@
   </section>
 
   <!-- Love letter -->
-  <section class="section letter-section" id="letterSection" data-chapter="A letter">
+  <section class="section letter-section is-offscreen" id="letterSection" inert data-chapter="A letter">
     <header class="sec-head fx3d">
       <p class="eyebrow">chapter two</p>
       <h2 class="sec-title script split">A Letter For You</h2>
@@ -361,28 +373,29 @@
 
     <article class="letter" id="letter" aria-label="Love letter">
       <span class="letter-tape" aria-hidden="true"></span>
-      <p class="letter-date ink" id="letterDate"></p>
-      <p class="letter-greeting ink" id="letterGreeting"></p>
-      <div class="letter-body" id="letterBody"></div>
-      <p class="letter-closing ink" id="letterClosing"></p>
-      <p class="letter-signature script ink" id="letterSignature"></p>
-      <p class="letter-ps ink" id="letterPS"></p>
-      <svg class="letter-seal" id="letterSeal" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-seal"/></svg>
-      <svg class="letter-sprig" id="letterSprig" aria-hidden="true"></svg>
+      <div class="letter-ink">
+        <p class="letter-date ink" id="letterDate"></p>
+        <p class="letter-greeting ink" id="letterGreeting"></p>
+        <div class="letter-body" id="letterBody"></div>
+        <p class="letter-closing ink" id="letterClosing"></p>
+        <p class="letter-signature script ink" id="letterSignature"></p>
+        <p class="letter-ps ink" id="letterPS"></p>
+      </div>
+      <svg class="letter-seal" id="letterSeal" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="58" r="78" fill="url(#gWaxShade)"/><use href="#i-seal"/></svg>
+      <canvas class="letter-sprig" id="letterSprig" aria-hidden="true"></canvas>
     </article>
   </section>
 
   <!-- Photos: a walk through our memories -->
-  <section class="memories" id="memories" data-chapter="Our photos">
-    <div class="fly" id="fly">
+  <section class="memories" id="memories" inert data-chapter="Our photos">
+    <div class="fly is-offscreen" id="fly">
       <div class="fly-stage" id="flyStage">
         <canvas class="fly-sky" id="flySky" aria-hidden="true"></canvas>
-        <div class="fly-world" id="flyWorld">
-          <div class="fly-title" id="flyTitle">
-            <p class="eyebrow eyebrow--light">chapter three</p>
-            <h2 class="fly-h script" data-text="gallery.title">Our Little Moments</h2>
-            <p class="fly-sub" data-text="gallery.subtitle">every photo of us is my favorite place to be</p>
-          </div>
+        <div class="fly-world" id="flyWorld"></div>
+        <div class="fly-title" id="flyTitle">
+          <p class="eyebrow eyebrow--light">chapter three</p>
+          <h2 class="fly-h script" data-text="gallery.title">Our Little Moments</h2>
+          <p class="fly-sub" data-text="gallery.subtitle">every photo of us is my favorite place to be</p>
         </div>
         <p class="fly-hint" id="flyHint">keep scrolling, slowly ♡</p>
         <p class="fly-count" id="flyCount" aria-hidden="true"></p>
@@ -390,7 +403,7 @@
       </div>
     </div>
 
-    <div class="wall" id="wall">
+    <div class="wall is-offscreen" id="wall">
       <header class="sec-head fx3d">
         <p class="eyebrow">every single one of them</p>
         <h3 class="wall-title script split" data-text="gallery.wallTitle">All of Us</h3>
@@ -401,8 +414,8 @@
   </section>
 
   <!-- Songs -->
-  <section class="section music" id="music" data-chapter="Our songs">
-    <div class="music-bg" id="musicBg" aria-hidden="true"><i></i><i></i></div>
+  <section class="section music is-offscreen" id="music" inert data-chapter="Our songs">
+    <div class="music-bg" id="musicBg" aria-hidden="true"><canvas width="1" height="1"></canvas><canvas width="1" height="1"></canvas></div>
     <header class="sec-head fx3d">
       <p class="eyebrow">chapter four</p>
       <h2 class="sec-title script split">The Soundtrack of Us</h2>
@@ -419,10 +432,14 @@
 
     <div class="now fx3d" id="player">
       <p class="eyebrow">now playing</p>
-      <h3 class="track-title" id="trackTitle">—</h3>
-      <p class="track-artist" id="trackArtist"></p>
-      <p class="track-note" id="trackNote"></p>
-      <p class="track-lyric" id="trackLyric" hidden></p>
+      <div class="now-words">
+        <div>
+          <h3 class="track-title" id="trackTitle">—</h3>
+          <p class="track-artist" id="trackArtist"></p>
+          <p class="track-note" id="trackNote"></p>
+          <p class="track-lyric" id="trackLyric" hidden></p>
+        </div>
+      </div>
       <div class="viz" id="viz" aria-hidden="true"></div>
       <div class="progress">
         <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
@@ -441,7 +458,7 @@
   </section>
 
   <!-- Reasons -->
-  <section class="section reasons" id="reasons" data-chapter="Reasons">
+  <section class="section reasons is-offscreen" id="reasons" inert data-chapter="Reasons">
     <header class="sec-head fx3d">
       <p class="eyebrow">chapter five</p>
       <h2 class="sec-title script split">Reasons I Love You</h2>
@@ -455,7 +472,7 @@
   </section>
 
   <!-- Make a wish -->
-  <section class="section wish" id="wish" data-chapter="A wish">
+  <section class="section wish is-offscreen" id="wish" inert data-chapter="A wish">
     <header class="sec-head fx3d">
       <p class="eyebrow eyebrow--light">chapter six</p>
       <h2 class="sec-title script split" data-text="wish.title">Make a Wish</h2>
@@ -476,13 +493,13 @@
   </section>
 
   <!-- Finale -->
-  <section class="finale" id="finale" data-chapter="Forever">
+  <section class="finale is-offscreen" id="finale" inert data-chapter="Forever">
     <canvas class="stars" id="stars" aria-hidden="true"></canvas>
     <canvas class="finale-fireworks" id="finaleFireworks" aria-hidden="true"></canvas>
     <div class="finale-inner">
       <p class="eyebrow eyebrow--light fx3d">forever &amp; always</p>
       <div class="photo-heart" id="photoHeart"></div>
-      <div class="finale-title-wrap" id="finaleTitleWrap"><h2 class="finale-title script" data-text="finale.title">I love you</h2></div>
+      <div class="finale-title-wrap" id="finaleTitleWrap"><h2 class="finale-title script">I love you</h2></div>
       <p class="finale-line fx3d" data-text="finale.line">today, tomorrow, and every single day after that.</p>
       <p class="finale-sign fx3d">— <span data-your-name>me</span></p>
       <div class="fx3d"><button class="btn btn-kiss" id="btnKiss" type="button">send me a kiss 💋</button></div>
@@ -546,6 +563,7 @@
 <script src="js/config.js"></script>
 <script src="js/musicbox.js"></script>
 <script src="js/sfx.js"></script>
+<script src="js/draw.js"></script>
 <script src="js/core.js"></script>
 <script src="js/content.js"></script>
 <script src="js/intro.js"></script>

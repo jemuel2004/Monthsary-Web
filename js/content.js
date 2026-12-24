@@ -83,7 +83,7 @@
 
   // put everything in place (called once the code is right): her name and words go in at
   // once (the envelope needs them), and the heavy part, building every chapter, waits for
-  // build(), which runs while the envelope sits waiting for her "Yes"
+  // buildSoon(), which works while the envelope sits waiting for her "Yes"
   function open() {
     if (opened) return;
     opened = true;
@@ -93,20 +93,38 @@
     L.runLater();
   }
 
-  let built = false;
-  function build() {
-    if (built) return;
-    built = true;
-    try {
+  let pieces = null, last = '';
+  function next() {
+    if (!pieces) {
       open();
-      L.Chapters.build();
-      L.Player.init();
-    } catch (err) { console.error(err); }       // never let this stop her from going on
-    // her page waits behind the envelope: let it take part again now, while nothing moves
-    // (letting go of "inert" restyles the whole page, which would stutter during the opening)
+      pieces = L.Chapters.pieces();
+    }
+    const piece = pieces.shift();
+    if (piece) {
+      ready++;
+      last = '';
+      try { last = piece(); } catch (err) { console.error(err); }       // never let one chapter stop the rest
+    }
+    return pieces.length > 0;
+  }
+  let ready = 0;                               // how many pieces are done
+  // the first "upTo" pieces (or all of them) right now, if she's quicker than her phone
+  function build(upTo = Infinity) { while (ready < upTo && next()) { /* on to the next piece */ } }
+  // one small piece at a time, whenever her phone has a quiet moment
+  function buildSoon() {
     const main = document.getElementById('main');
-    if (main) { main.inert = false; main.removeAttribute('inert'); }
+    const quiet = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 400 }) : f => setTimeout(f, 40);
+    const work = () => {
+      const more = next();
+      if (last === 'drawn') {                   // the graphics chip gets the time to draw it
+        requestAnimationFrame(() => requestAnimationFrame(() => L.Draw.done().then(() => more && quiet(work))));
+        return;
+      }
+      void main.offsetHeight;                   // its layout belongs to this piece, too
+      if (more) quiet(work);
+    };
+    quiet(work);
   }
 
-  L.Content = { check, open, build, ready: () => server, merge };
+  L.Content = { check, open, build, buildSoon, ready: () => server, merge };
 })();

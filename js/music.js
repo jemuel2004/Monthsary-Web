@@ -7,7 +7,7 @@ window.Love.later(() => {
   'use strict';
   const L = window.Love;
   const { CFG, $, $$, rand, pick, clamp, esc, fmtTime, REDUCED, small, herName,
-    placeholderFor, smartImg, resolveImg, thumbOf, cssUrl, toast, sfx } = L;
+    placeholderFor, smartImg, resolveImg, thumbOf, cssUrl, toast, sfx, move } = L;
 
   /* ------------------------------------------------------------------ */
   /*  the floating music button                                          */
@@ -15,7 +15,7 @@ window.Love.later(() => {
   const Mini = (() => {
     const el = $('#mini');
     const title = $('#miniTitle');
-    let t = 0;
+    let t = 0, shown = '';
     $('#miniBtn').addEventListener('click', () => Player.toggle());
     return {
       show() { if (Player.count) el.classList.add('is-shown'); },
@@ -29,7 +29,11 @@ window.Love.later(() => {
         el.classList.toggle('is-nudge', on);
         if (on) this.label('tap here for our music ♫');
       },
-      cover(url) { $('#miniCover').style.backgroundImage = url ? cssUrl(url) : ''; }
+      cover(url) {
+        if (url === shown) return;
+        shown = url;
+        $('#miniCover').style.backgroundImage = url ? cssUrl(url) : '';
+      }
     };
   })();
 
@@ -56,8 +60,8 @@ window.Love.later(() => {
 
   /* ------------------------------------------------------------------ */
   /*  our songs, each with its own cover photo                           */
-  /*  · the song for the envelope (chosen on the admin page) plays in    */
-  /*    full, and goes on while she scrolls                              */
+  /*  · the songs for the envelope (chosen on the admin page: 1, 2, 3…)  */
+  /*    play in full, one after the other, and go on while she scrolls   */
   /*  · here among the covers, each song plays only the piece you chose, */
   /*    30 seconds at most                                               */
   /* ------------------------------------------------------------------ */
@@ -76,23 +80,34 @@ window.Love.later(() => {
     const ui = {
       title: $('#trackTitle'), artist: $('#trackArtist'), note: $('#trackNote'), lyric: $('#trackLyric'),
       seek: $('#seek'), cur: $('#tCur'), dur: $('#tDur'), viz: $('#viz'), notes: $('#musicNotes'),
-      stage: $('#cfStage'), track: $('#cfTrack'), dots: $('#cfDots'), bg: $$('#musicBg i')
+      stage: $('#cfStage'), track: $('#cfTrack'), dots: $('#cfDots'), bg: $$('#musicBg canvas')
     };
     const VOLUME_OK = (() => {
       try { const a = document.createElement('audio'); a.volume = .5; return Math.abs(a.volume - .5) < .01; } catch (_) { return false; }
     })();
     let idx = 0, want = false, started = false, seeking = false, token = 0, shownToken = -1, playingNow = false;
-    let whole = true, priming = false;              // whole = the envelope song, all of it
-    let beginAt = 0, keptAt = 0, doneToken = -1, seeks = 0, noJump = false;
+    let whole = true, priming = false;              // whole = a song for the envelope, all of it
+    let beginAt = 0, kept = -1, keptAt = 0;         // kept = the envelope song that waits (and where)
+    let doneToken = -1, seeks = 0, noJump = false;
+    let flowVisible = false, nowVisible = false;    // the covers / the player under them are on her screen
 
     const silentNow = () => !!window.MusicBox && window.MusicBox.isSilent(audio.src);
 
-    // the song for the envelope: the one you chose, or else the first one that has a file
-    function opening() {
-      let i = TRACKS.findIndex((t, k) => t.opening === true && status[k] !== 'missing');
-      if (i < 0) i = status.findIndex(s => s !== 'missing');
-      return Math.max(0, i);
+    // the songs for the envelope, in the order you chose them: opening: 1, 2, 3…
+    // (true is from before there was an order, and counts as 1)
+    const turn = t => (t.opening === true ? 1 : +t.opening || 0);
+    const order = TRACKS.map((t, i) => i).filter(i => turn(TRACKS[i]) > 0).sort((a, b) => turn(TRACKS[a]) - turn(TRACKS[b]) || a - b);
+    // the one that comes after song i (or before it: dir = -1). After the last one the first one
+    // plays again. None chosen (or none of them has a file) = the first song that has a file.
+    function following(i, dir = 1) {
+      const m = order.length, k = order.indexOf(i);
+      for (let s = 1; s <= m; s++) {
+        const j = order[(((k < 0 && dir < 0 ? 0 : k) + dir * s) % m + m) % m];
+        if (status[j] !== 'missing') return j;
+      }
+      return Math.max(0, status.findIndex(s => s !== 'missing'));
     }
+    const opening = () => following(-1);
     // from where to where a song of this length plays right now
     function span(d = audio.duration) {
       const known = d > 0 && isFinite(d);
@@ -106,8 +121,10 @@ window.Love.later(() => {
     const lengthNow = d => { const [a, b] = span(d); return b - a; };
 
     /* ---------- the coverflow ---------- */
-    let items = [], cur = 0, target = 0, shift = 0, raf = 0, last = 0, w = 240, dotK = -1, bounceT = 0;
+    let items = [], cur = 0, target = 0, raf = 0, w = 240, bgW = 0, bgH = 0, dotK = -1, bounceT = 0;
     let dragging = false, moved = false, x0 = 0, c0 = 0, pid = null, tDown = 0, lastUp = 0;
+    // per cover: how far it steps aside for its record (out, 0 to 1), and what was written last
+    const spots = TRACKS.map(() => ({ out: 0, from: 0, to: 0, t: '', o: '', z: 0 }));
 
     function buildFlow() {
       ui.track.innerHTML = TRACKS.map((t, i) => `
@@ -127,6 +144,10 @@ window.Love.later(() => {
         if (covers[i]) img = smartImg(covers[i], { alt: '', lazy: false, fallback: ph });
         else { img = new Image(); img.src = ph; img.alt = ''; }
         $('.cf-img', it).appendChild(img);
+        img.addEventListener('load', () => {                  // its glow gets ready in a quiet moment
+          if (i === idx) paintCover();
+          else idle(() => glow(i));
+        });
         const setUrl = u => {
           coverUrl[i] = u;
           $('.cf-label', it).style.backgroundImage = cssUrl(u);
@@ -135,50 +156,111 @@ window.Love.later(() => {
         if (covers[i]) resolveImg(covers[i]).then(u => setUrl(u || ph));
         else setUrl(ph);
       });
-      ui.dots.innerHTML = TRACKS.map(() => '<i></i>').join('');
+      ui.dots.innerHTML = TRACKS.map(() => '<i></i>').join('') + '<b></b>';
+      // unseen copies of every song's words keep enough room for the longest ones: so nothing
+      // under them moves when the song changes
+      const words = ui.title.parentNode.parentNode;
+      TRACKS.forEach(t => {
+        const d = document.createElement('div'), ly = String(t.lyric || '').trim();
+        d.className = 'now-room';
+        d.setAttribute('aria-hidden', 'true');
+        d.innerHTML = `<p class="track-title">${esc(t.title || 'Untitled')}</p><p class="track-artist">${esc(t.artist || '')}</p>` +
+          `<p class="track-note">${esc(t.note || '')}</p>${ly ? `<p class="track-lyric">“${esc(ly)}”</p>` : ''}`;
+        words.appendChild(d);
+      });
       measure();
       place();
     }
 
-    function measure() { if (items[0]) w = items[0].offsetWidth || w; }
+    function measure() {
+      if (!items[0]) return;
+      w = items[0].offsetWidth || w;
+      bgW = ui.bg[0].parentNode.clientWidth || innerWidth;
+      bgH = ui.bg[0].parentNode.clientHeight || innerHeight;
+    }
 
-    function place() {
+    // where cover i is while the flow stands at c (0 = the first song), stepping aside for its record
+    function pose(i, c, out) {
+      const o = i - c, a = Math.abs(o), s = Math.sign(o);
+      let x, z, r;
+      if (a <= 1) { x = o * w * .78; r = -o * 48; z = -a * 170; }
+      else { x = s * (w * .78 + (a - 1) * w * .34); r = -s * 48; z = -170 - (a - 1) * 90; }
+      if (a < .5) x -= w * .17 * out * (1 - a * 2);
+      return {
+        transform: `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${r.toFixed(2)}deg)`,
+        opacity: a > 2.5 ? Math.max(0, 1 - (a - 2.5) * 1.6).toFixed(3) : ''
+      };
+    }
+    // every cover at its place (only what changed is written; the ones too far away to be seen
+    // are hidden, unless a glide that began at c shows them on their way out)
+    function place(c = cur) {
       items.forEach((it, i) => {
-        const o = i - cur;
-        const a = Math.abs(o), s = Math.sign(o);
-        let x, z, r;
-        if (a <= 1) { x = o * w * .78; r = -o * 48; z = -a * 170; }
-        else { x = s * (w * .78 + (a - 1) * w * .34); r = -s * 48; z = -170 - (a - 1) * 90; }
-        if (i === idx && a < .5) x -= w * .17 * shift * (1 - a * 2);
-        it.style.transform = `translate(-50%,-50%) translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${r.toFixed(2)}deg)`;
-        it.style.opacity = a > 2.5 ? Math.max(0, 1 - (a - 2.5) * 1.6).toFixed(3) : '';
-        it.style.zIndex = String(100 - Math.round(a * 10));
+        const sp = spots[i], a = Math.abs(i - cur), p = pose(i, cur, sp.out);
+        if (p.transform !== sp.t) it.style.transform = sp.t = p.transform;
+        if (p.opacity !== sp.o) it.style.opacity = sp.o = p.opacity;
+        const z = 100 - Math.round(a);
+        if (z !== sp.z) it.style.zIndex = sp.z = z;
         it.classList.toggle('is-center', a < .5);
+        it.classList.toggle('is-far', Math.min(a, Math.abs(i - c)) > 3.12);
       });
       const k = Math.round(clamp(cur, 0, n - 1));
       if (k !== dotK) {
         dotK = k;
-        Array.from(ui.dots.children).forEach((d, i) => d.classList.toggle('is-on', i === k));
+        ui.dots.lastChild.style.transform = `translateX(${k * 15}px)`;             // (each dot is 7px, with 8px between them)
       }
     }
 
-    function tick(t) {
-      raf = 0;
-      const dt = Math.min(3, (t - (last || t)) / 16.67) || 1;
-      last = t;
-      if (!dragging) {
-        cur += (target - cur) * (1 - Math.pow(.8, dt));
-        if (Math.abs(target - cur) < .0015) cur = target;
-      }
-      const st = playingNow ? 1 : 0;
-      shift += (st - shift) * (1 - Math.pow(.86, dt));
-      if (Math.abs(st - shift) < .002) shift = st;
-      place();
-      if (dragging || cur !== target || shift !== st) raf = requestAnimationFrame(tick);
-      else last = 0;
+    // The covers glide on ready-made paths, worked out once at the start, so a glide keeps
+    // running smoothly even while the next song loads. Each 1/60 second, 80% of the way that is
+    // left stays (86% for the step aside), just like something that gently comes to rest.
+    const left = (keep, t) => Math.pow(keep, t / 16.67);
+    const need = (keep, way, near) => (Math.abs(way) > near ? Math.log(near / Math.abs(way)) / Math.log(keep) * 16.67 : 0);
+    const TIMES = [0, 16, 33, 50, 75, 100, 135, 175, 225, 290, 370, 470, 600];
+    let rides = [], rideFrom = 0;
+    // stops in the middle of a glide, right where everything is now
+    function stop() {
+      if (!rides.length) return;
+      const t = +rides[0].currentTime || 0;
+      cur = target + (rideFrom - target) * left(.8, t);
+      for (const sp of spots) sp.out = sp.to + (sp.from - sp.to) * left(.86, t);
+      rides.forEach(a => a.cancel());
+      rides = [];
     }
-    const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
-    function goTo(k) { target = clamp(k, 0, n - 1); kick(); }
+    function glide(to = target) {
+      stop();
+      const c = rideFrom = cur;
+      let T = need(.8, c - to, .0015);
+      spots.forEach((sp, i) => {
+        sp.from = sp.out;
+        sp.out = sp.to = playingNow && i === idx ? 1 : 0;
+        T = Math.max(T, need(.86, sp.from - sp.to, .002));
+      });
+      cur = target = to;
+      if (!T || !flowVisible || !items[0].animate) { place(); return; }
+      place(c);
+      const times = TIMES.filter(t => t < T - 8).concat(T);
+      items.forEach((it, i) => {
+        if (Math.min(Math.abs(i - c), Math.abs(i - to)) > 3.12) return;
+        const sp = spots[i];
+        const path = times.map(t => Object.assign({ offset: t / T },
+          pose(i, to + (c - to) * left(.8, t), sp.to + (sp.from - sp.to) * left(.86, t))));
+        if (path.every(p => p.transform === path[0].transform)) return;
+        const fades = path.some(p => p.opacity);
+        for (const p of path) { if (!fades) delete p.opacity; else p.opacity = p.opacity || '1'; }
+        rides.push(it.animate(path, { duration: T }));
+      });
+      const first = rides[0];
+      if (!first) { place(); return; }
+      first.onfinish = () => {
+        if (rides[0] !== first) return;
+        rides.forEach(a => a.cancel());
+        rides = [];
+        place();
+      };
+    }
+    // while her finger holds the covers they follow it, one step per picture
+    const follow = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (dragging) place(); }); };
+    function goTo(k) { glide(clamp(k, 0, n - 1)); }
 
     function choose(k) {
       k = clamp(k, 0, n - 1);
@@ -198,12 +280,15 @@ window.Love.later(() => {
       load(k, true, playable() < 2);
     }
 
+    function again() { stop(); cur = target; measure(); place(); }           // the screen has a new size
+
     function bindFlow() {
       const st = ui.stage;
       st.addEventListener('pointerdown', e => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         dragging = true;
         moved = false;
+        if (rides.length) { stop(); place(); }
         x0 = e.clientX;
         c0 = cur;
         pid = e.pointerId;
@@ -217,13 +302,13 @@ window.Love.later(() => {
           try { st.setPointerCapture(pid); } catch (_) { /* fine */ }
           st.classList.add('is-dragging');
         }
-        if (moved) { cur = clamp(c0 - dx / (w * .78), -.45, n - .55); kick(); }
+        if (moved) { cur = clamp(c0 - dx / (w * .78), -.45, n - .55); follow(); }
       });
       st.addEventListener('pointerup', e => {
         if (!dragging || e.pointerId !== pid) return;
         dragging = false;
         st.classList.remove('is-dragging');
-        if (!moved) return;
+        if (!moved) { glide(); return; }                      // (only a tap: a glide it stopped goes on)
         lastUp = performance.now();
         const dx = e.clientX - x0;
         let k = Math.round(cur);
@@ -234,7 +319,8 @@ window.Love.later(() => {
         if (!dragging) return;
         dragging = false;
         st.classList.remove('is-dragging');
-        goTo(Math.round(cur));
+        if (moved) goTo(Math.round(cur));
+        else glide();
       });
       st.addEventListener('click', e => {
         if (performance.now() - lastUp < 120) return;
@@ -248,20 +334,67 @@ window.Love.later(() => {
         if (e.key === 'ArrowRight') { e.preventDefault(); choose(Math.round(target) + 1); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); choose(Math.round(target) - 1); }
       });
-      addEventListener('resize', () => { measure(); kick(); });
+      addEventListener('resize', again);
     }
 
-    /* ---------- the glow of the photo behind everything ---------- */
+    /* ---------- the glow of the cover behind everything ---------- */
+    // It is a tiny copy of the cover, made soft once and then stretched over the whole part.
+    // (A real blur has to be worked out again for every picture of the cross-fade, and that is
+    // the kind of work that makes a phone stutter.)
+    const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 400));
+    const PLAIN = { willReadFrequently: true };       // (so small: no need to bother the graphics chip)
+    const glows = [];
+    function glow(i) {
+      if (glows[i]) return glows[i];
+      const img = $('.cf-img img', items[i]);
+      if (!img || !img.complete || !img.naturalWidth) return null;
+      const ar = img.naturalWidth / img.naturalHeight;
+      const wide = Math.max(bgW, bgH * ar) * 1.24;                      // how wide the cover lies back there
+      const cw = clamp(Math.round(wide * 3 / 44), 24, 220), ch = clamp(Math.round(cw / ar), 16, 260);
+      const sheet = () => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
+      const a = sheet(), b = sheet(), A = a.getContext('2d', PLAIN), B = b.getContext('2d', PLAIN);
+      A.imageSmoothingQuality = 'high';
+      try { A.drawImage(img, 0, 0, cw, ch); } catch (_) { return null; }
+      // soft sideways, then soft up and down: many faint copies, each a little further away
+      const smear = (to, pic, dx, dy) => {
+        let sum = 0;
+        for (let k = 0; k <= 8; k++) {
+          for (const s of k ? [-k, k] : [0]) {
+            const g = Math.exp(-(k * k) / 18);
+            sum += g;
+            to.globalAlpha = g / sum;
+            to.drawImage(pic, s * dx, s * dy);
+          }
+        }
+        to.globalAlpha = 1;
+      };
+      smear(B, a, 1, 0);
+      smear(A, b, 0, 1);
+      try {                                                             // a little more colour
+        const d = A.getImageData(0, 0, cw, ch), p = d.data;
+        for (let q = 0; q < p.length; q += 4) {
+          const l = p[q] * .213 + p[q + 1] * .715 + p[q + 2] * .072;
+          for (let e = 0; e < 3; e++) p[q + e] = l + (p[q + e] - l) * 1.35;
+        }
+        A.putImageData(d, 0, 0);
+      } catch (_) { /* a picture from another website: it keeps its own colours */ }
+      return (glows[i] = a);
+    }
     let bgOn = 0, bgUrl = '';
     function paintCover() {
       const u = coverUrl[idx];
       if (!u) return;
       Mini.cover(u);
       if (u === bgUrl || !ui.bg.length) return;
+      const g = glow(idx);
+      if (!g) return;                                                   // (its picture calls again as soon as it is here)
       bgUrl = u;
       bgOn = 1 - bgOn;
-      ui.bg[bgOn].style.backgroundImage = cssUrl(u);
-      ui.bg[bgOn].classList.add('is-on');
+      const cv = ui.bg[bgOn];
+      cv.width = g.width;
+      cv.height = g.height;
+      cv.getContext('2d', PLAIN).drawImage(g, 0, 0);
+      cv.classList.add('is-on');
       ui.bg[1 - bgOn].classList.remove('is-on');
     }
 
@@ -287,9 +420,9 @@ window.Love.later(() => {
       });
       paintCover();
       render();
-      if (!REDUCED) {
-        [ui.title, ui.artist, ui.note].forEach((el, k) => el.animate(
-          [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+      if (!REDUCED && nowVisible) {
+        [ui.title, ui.artist, ui.note].forEach((el, k) => move(el,
+          [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
           { duration: 600, delay: k * 70, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
       }
       if ('mediaSession' in navigator && window.MediaMetadata) {
@@ -306,13 +439,14 @@ window.Love.later(() => {
       playingNow = on;
       document.body.classList.toggle('is-playing', on);
       items.forEach((it, i) => it.classList.toggle('is-playing', on && i === idx));
+      if (on) items[idx].classList.add('is-spun');              // (only a record that has played needs to be able to turn)
       $('#btnPlay').setAttribute('aria-label', on ? 'Pause' : 'Play');
       $('#miniBtn').setAttribute('aria-label', on ? 'Pause music' : 'Play music');
       if (on) Mini.nudge(false);
       if ('mediaSession' in navigator) {
         try { navigator.mediaSession.playbackState = on ? 'playing' : 'paused'; } catch (_) { /* fine */ }
       }
-      kick();
+      if (!dragging) glide();
     }
 
     function go() {
@@ -340,7 +474,7 @@ window.Love.later(() => {
     // full = all of the song (from "at"), otherwise only its piece
     function load(i, play, full = false, at = 0) {
       if (!n) return;
-      if (whole && started && !silentNow()) keptAt = audio.currentTime || 0;       // the envelope song waits right there
+      if (whole && started && !silentNow()) { kept = idx; keptAt = audio.currentTime || 0; }     // the envelope song waits right there
       idx = ((i % n) + n) % n;
       const t = TRACKS[idx];
       const my = ++token;
@@ -349,7 +483,7 @@ window.Love.later(() => {
       beginAt = full ? at : 0;
       seeks = 0;
       noJump = false;
-      audio.loop = full;
+      audio.loop = full && following(idx) === idx;       // the only one plays again and again
       soften(full ? (at > 1 ? 1600 : 0) : 700);
       goTo(idx);
       showInfo();
@@ -378,7 +512,7 @@ window.Love.later(() => {
       render();
       const full = whole;
       if (full) {
-        const o = opening();
+        const o = following(idx);
         if (status[o] !== 'missing') { load(o, want, true); return; }
       }
       for (let k = 1; k < n; k++) {
@@ -399,17 +533,47 @@ window.Love.later(() => {
       }
     }
 
+    // next or back on her lock screen or her earphones: along the envelope's songs while they
+    // play, and otherwise from piece to piece
+    function skip(dir) {
+      const j = following(idx, dir);
+      if (whole && started && j !== idx) load(j, want || !audio.paused, true);
+      else step(dir);
+    }
+
     // a piece has ended: the next song's piece while she's here with the covers, and anywhere
     // else the envelope song comes back, from where it stopped
     function pieceDone() {
       if (doneToken === token) return;
       doneToken = token;
-      if (flowVisible && playable() > 1) step(1, true);
-      else load(opening(), true, true, keptAt);
+      if (flowVisible && playable() > 1) { step(1, true); return; }
+      const back = kept >= 0 && status[kept] !== 'missing';
+      load(back ? kept : opening(), true, true, back ? keptAt : 0);
+    }
+
+    // the next of the envelope's songs gets ready while this one plays its last seconds,
+    // so it can start right away
+    let ahead = null;
+    function getAhead() {
+      if (!whole || !(audio.duration - audio.currentTime < 20)) return;
+      const j = following(idx);
+      if (j === idx || (ahead && ahead.j === j) || isBox(TRACKS[j])) return;
+      letGo();
+      const a = new Audio();
+      a.preload = 'auto';
+      a.muted = true;
+      a.src = TRACKS[j].src;
+      ahead = { j, a, by: token };
+    }
+    function letGo() {
+      if (!ahead) return;
+      ahead.a.removeAttribute('src');
+      ahead.a.load();
+      ahead = null;
     }
 
     function progress() {
-      if (seeking || priming || silentNow()) return;
+      if (seeking || priming || !nowVisible || silentNow()) return;
       const [from, to] = span();
       const len = to - from, at = Math.max(0, audio.currentTime - from);
       const p = len > 0 ? Math.min(1, at / len) : 0;
@@ -419,8 +583,8 @@ window.Love.later(() => {
       if (len > 0) ui.dur.textContent = fmtTime(len);
     }
 
-    // her "Yes" is the tap that lets phones play music: the envelope song gets ready then,
-    // without a sound, and waits at its beginning until the padlock opens
+    // her "Yes" is the tap that lets phones play music: the first envelope song gets ready
+    // then, without a sound, and waits at its beginning until the padlock opens
     function prime() {
       if (started || priming || !n) return;
       priming = true;
@@ -526,18 +690,26 @@ window.Love.later(() => {
         Mini.label(`${t.title || 'Our song'}${t.artist ? ' · ' + t.artist : ''}`);
       }
     });
-    audio.addEventListener('playing', () => { if (!priming) keepListening(true); });
+    audio.addEventListener('playing', () => {
+      if (priming) return;
+      if (ahead && ahead.by !== token) letGo();                 // that song plays now
+      keepListening(true);
+    });
     audio.addEventListener('pause', () => {
       keepListening(false);
+      if (audio.ended && want && !priming) return;              // the next song starts right now: nothing stops
       if (!priming && !silentNow()) setPlaying(false);
     });
     audio.addEventListener('ended', () => {
       if (priming || silentNow() || !audio.ended) return;
-      if (whole) { moveTo(0); go(); }
-      else pieceDone();
+      if (!whole) { pieceDone(); return; }
+      const j = following(idx);                                 // 1 → 2 → 3 → … → 1
+      if (j === idx) { moveTo(0); go(); }
+      else load(j, true, true);
     });
     audio.addEventListener('timeupdate', () => {
       progress();
+      if (whole && started && !priming) getAhead();
       if (watch) listen();                       // (timers slow down when she looks at another tab)
     });
     audio.addEventListener('loadedmetadata', () => {
@@ -579,41 +751,48 @@ window.Love.later(() => {
       try {
         navigator.mediaSession.setActionHandler('play', () => { want = true; go(); });
         navigator.mediaSession.setActionHandler('pause', () => { want = false; audio.pause(); });
-        navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
-        navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
+        navigator.mediaSession.setActionHandler('nexttrack', () => skip(1));
+        navigator.mediaSession.setActionHandler('previoustrack', () => skip(-1));
       } catch (_) { /* fine */ }
     }
 
     /* ---------- dancing light bars + little notes floating up ---------- */
     function buildViz() {
-      const NB = small() ? 18 : 28;
-      ui.viz.innerHTML = Array.from({ length: NB }, (_, i) => {
-        const mid = 1 - Math.abs(i / (NB - 1) - .5) * 1.15;
-        return `<i style="--h:${(rand(.3, 1) * mid + .18).toFixed(2)};--d:${rand(.45, 1.05).toFixed(2)}s;--dl:${(-rand(0, 1)).toFixed(2)}s"></i>`;
-      }).join('');
+      // The bars dance in a few groups, spread over the whole row: a handful of small
+      // animations instead of one for every bar.
+      const NB = small() ? 18 : 28, GROUPS = 7;
+      ui.viz.style.width = NB * 7 - 3 + 'px';
+      ui.viz.innerHTML = Array.from({ length: GROUPS }, (_, g) =>
+        `<b style="--d:${rand(.45, 1.05).toFixed(2)}s;--dl:${(-rand(0, 1)).toFixed(2)}s">` +
+        Array.from({ length: NB }, (_, i) => {
+          if ((i * 3 + Math.floor(i / GROUPS)) % GROUPS !== g) return '';
+          const mid = 1 - Math.abs(i / (NB - 1) - .5) * 1.15;
+          return `<i style="--h:${(rand(.3, 1) * mid + .18).toFixed(2)};left:${i * 7}px"></i>`;
+        }).join('') + '</b>').join('');
     }
-    let flowVisible = false;
     function startNotes() {
-      new IntersectionObserver(es => es.forEach(e => (flowVisible = e.isIntersecting))).observe(ui.stage);
-      setInterval(() => {
-        if (REDUCED || !flowVisible || audio.paused || document.hidden) return;
-        const el = document.createElement('span');
-        el.className = 'm-note';
-        el.textContent = pick(['♪', '♫', '♩', '♬', '♡']);
-        el.style.left = rand(42, 74).toFixed(0) + '%';
-        el.style.color = pick(['#ffd1dc', '#ff8fab', '#ffe2a6', '#ffffff']);
-        el.style.setProperty('--dx', rand(-70, 70).toFixed(0) + 'px');
-        el.style.setProperty('--r', rand(-35, 35).toFixed(0) + 'deg');
-        ui.notes.appendChild(el);
-        setTimeout(() => el.remove(), 3300);
-      }, 650);
+      const io = new IntersectionObserver(es => es.forEach(e => {
+        if (e.target === ui.stage) { flowVisible = e.isIntersecting; return; }
+        nowVisible = e.isIntersecting;
+        if (nowVisible) progress();
+      }));
+      io.observe(ui.stage);
+      io.observe($('#player'));
+      // little notes float up one after the other, round and round, while a song plays
+      if (REDUCED) return;
+      const N = 10, EACH = .65;
+      ui.notes.innerHTML = Array.from({ length: N }, (_, i) =>
+        `<span class="m-note" style="left:${rand(42, 74).toFixed(0)}%;color:${['#ffd1dc', '#ff8fab', '#ffe2a6', '#ffffff'][i % 4]};` +
+        `--dx:${rand(-70, 70).toFixed(0)}px;--r:${rand(-35, 35).toFixed(0)}deg;--all:${(N * EACH).toFixed(2)}s;--dl:${(-i * EACH).toFixed(2)}s">` +
+        `${pick(['♪', '♫', '♩', '♬', '♡'])}</span>`).join('');
     }
 
-    // before anything plays, the envelope song sits in the middle
+    // before anything plays, the first envelope song sits in the middle
     function center() {
       idx = opening();
+      stop();
       target = cur = idx;
-      kick();
+      place();
       showInfo();
     }
 
@@ -659,7 +838,7 @@ window.Love.later(() => {
       }
     }
 
-    return { init, prime, start, toggle, duck, refresh: () => { measure(); kick(); }, get count() { return n; } };
+    return { init, prime, start, toggle, duck, refresh: again, get count() { return n; } };
   })();
 
   /* ------------------------------------------------------------------ */

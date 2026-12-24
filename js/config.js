@@ -107,8 +107,10 @@ window.LOVE_CONFIG = {
         1. Put your .mp3 files inside the "songs" folder.
         2. Write each song below: title, artist, file name, a photo of you two for its
            cover, and a little note for her.
-        • Write  opening: true  in ONE song: that song plays when she opens the envelope,
-          from the beginning to the end. (Without it, the first song that has a file plays.)
+        • Songs for the envelope: write  opening: 1  in the song that plays first when she
+          opens it,  opening: 2  in the one that comes next, then 3, and so on. Each one plays
+          from the beginning to the end, and after the last one the first plays again.
+          (Without any, the first song that has a file plays.)
         • In "The Soundtrack of Us" each song plays only a piece, 30 seconds at most:
           clipStart = where the piece starts, in seconds (0 = the beginning)
           clipLen   = how long it is, in seconds (30 or less)

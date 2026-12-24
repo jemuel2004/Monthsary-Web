@@ -8,18 +8,19 @@ window.Love.later(() => {
   const L = window.Love;
   const { CFG, $, $$, rand, pick, clamp, esc, pad, shuffle, txt, sfx, DPR, REDUCED, small, FINE,
     yourName, HEART_SVG, PINKS, titleParts, fmtDate, parseDate, START, monthsaries,
-    splitWords, splitChars, burst, toast, Flora, PHOTOS, WALL, HEART, HANG, placeholder, placeholderFor, smartImg, photoImg,
-    resolveImg, Fireworks, Confetti, Scroll } = L;
+    splitWords, splitChars, bigWords, move, burst, toast, PHOTOS, WALL, HEART, HANG, placeholder, placeholderFor, smartImg, photoImg,
+    resolveImg, Draw, Fireworks, Confetti, Scroll } = L;
 
   /* ------------------------------------------------------------------ */
   /*  Happy Monthsary                                                    */
   /* ------------------------------------------------------------------ */
   const Hero = (() => {
     const hero = $('#hero');
+    let flowers = [], fw = null;
     function build() {
       const [first, rest] = titleParts(txt('hero.title', 'Happy Monthsary'));
       const happy = $('#heroHappy'), month = $('#heroMonth');
-      happy.textContent = first;
+      bigWords(happy, first, true);
       happy.hidden = !first;
       month.textContent = rest;
       $('#heroTitle').setAttribute('aria-label', [first, rest].filter(Boolean).join(' '));
@@ -32,15 +33,21 @@ window.Love.later(() => {
         c.style.setProperty('--srx', rand(-170, 170).toFixed(0));
         c.style.setProperty('--sry', rand(-220, 220).toFixed(0));
       });
-      Flora.bouquet($('#bouquetLeft'), 0);
-      Flora.bouquet($('#bouquetRight'), 1);
+      flowers = [Draw.on($('#bouquetLeft'), 'flowers'), Draw.on($('#bouquetRight'), 'flowers', { mirror: true })];
       Hang.build();
     }
-    function start() {
+    // all the greeting's entrances stand ready at their first moment (see .is-held in style.css)
+    function prepare() {
+      hero.classList.remove('is-offscreen');
+      hero.classList.add('is-set', 'is-held');
       Hang.layout();
       Scroll.add(hero, (rTop, rBot, it) => Scroll.setVar(it, '--hx', clamp(-rTop / (it.h * .8), 0, 1)));
-      if (REDUCED) return;
-      const fw = Fireworks($('#heroFireworks'), { min: 1800, max: 3400 });
+      if (!REDUCED) fw = Fireworks($('#heroFireworks'), { min: 1800, max: 3400 });
+    }
+    function start() {
+      hero.classList.remove('is-held');
+      flowers.forEach(f => f('bloom'));
+      if (!fw) return;
       [[.27, .3, 900], [.73, .24, 1400], [.5, .15, 1950]].forEach(([x, y, t]) =>
         setTimeout(() => fw.launch({ x, y, kind: 'heart' }), t));
       setTimeout(() => {
@@ -48,7 +55,7 @@ window.Love.later(() => {
           { threshold: [0, .4, .7, 1] }).observe(hero);
       }, 2600);
     }
-    return { build, start };
+    return { build, prepare, start };
   })();
 
   /* ------------------------------------------------------------------ */
@@ -81,7 +88,7 @@ window.Love.later(() => {
         w = Math.max(...parts.map(p => p.offsetLeft + p.offsetWidth)) - Math.min(...parts.map(p => p.offsetLeft));
       } else {
         const r = document.createRange();
-        r.selectNodeContents(el);
+        r.selectNodeContents($('.wr-in', el) || el);
         w = r.getBoundingClientRect().width / (el.getBoundingClientRect().width / (el.offsetWidth || 1) || 1);
       }
       w = Math.min(w, W);
@@ -394,6 +401,7 @@ window.Love.later(() => {
   const Letter = (() => {
     const el = $('#letter');
     const LT = CFG.letter || {};
+    let sprig = null;
     const words = text => {
       const ws = String(text || '').split(/\s+/).filter(Boolean);
       return ws.map(w => `<span class="w">${esc(w)}</span>`).join(' ');
@@ -407,7 +415,7 @@ window.Love.later(() => {
       $('#letterSignature').innerHTML = words(yourName);
       if (LT.ps) $('#letterPS').innerHTML = words(LT.ps);
       else $('#letterPS').hidden = true;
-      Flora.sprig($('#letterSprig'));
+      sprig = Draw.on($('#letterSprig'), 'flowers', { sprig: true });
     }
     function start() {
       Scroll.add(el, (rTop, rBot, it) => {
@@ -434,7 +442,7 @@ window.Love.later(() => {
         });
       }
       const io = new IntersectionObserver(es => es.forEach(e => {
-        if (e.isIntersecting) { el.classList.add('is-writing'); io.disconnect(); }
+        if (e.isIntersecting) { sprig('bloom'); io.disconnect(); }
       }), { threshold: .12 });
       io.observe(el);
     }
@@ -450,7 +458,7 @@ window.Love.later(() => {
     const sky = $('#flySky');
     const GAP = 1000, TITLE_Z = 260, DEPTH = 3200;
     const cards = [];
-    const titleState = { op: -1, near: null };
+    const titleState = { op: -1, near: null, close: false };
     let n = 0, cam = -300, active = false, lastCam = null;
     let sctx = null, SW = 0, SH = 0, PERS = 900, stars = [];
 
@@ -475,7 +483,7 @@ window.Love.later(() => {
         $('.fly-photo', el).appendChild(photoImg(i, false));
         el.addEventListener('click', () => Lightbox.open(PHOTOS, i));
         world.appendChild(el);
-        cards.push({ el, z: -(i + 1) * GAP, side: i % 2 ? 1 : -1, fx: rand(.8, 1.1), fy: rand(-1, 1), r: rand(-7, 7), op: -1, near: null });
+        cards.push({ el, z: -(i + 1) * GAP, side: i % 2 ? 1 : -1, fx: rand(.8, 1.1), fy: rand(-1, 1), r: rand(-7, 7), op: -1, near: null, close: false });
       });
       layout();
       addEventListener('resize', layout);
@@ -486,7 +494,6 @@ window.Love.later(() => {
       cards.forEach(c => {
         c.el.style.transform = `translate(-50%,-50%) translate3d(${(c.side * sx * c.fx).toFixed(0)}px,${(c.fy * H * .07).toFixed(0)}px,${c.z}px) rotate(${c.r.toFixed(1)}deg)`;
       });
-      title.style.transform = `translate(-50%,-50%) translateZ(${TITLE_Z}px)`;
       PERS = W < 640 ? 700 : 900;
       if (!sctx) sctx = sky.getContext('2d');
       SW = W;
@@ -517,12 +524,34 @@ window.Love.later(() => {
         el.style.opacity = op;
         el.style.visibility = op ? 'visible' : 'hidden';
       }
+      // from here on it is painted once more, sharp, and then only moved: painting it anew at
+      // every size on its way to her was the heaviest work of the whole walk
+      const close = op > 0 && z > -900;
+      if (close !== st.close) {
+        st.close = close;
+        el.style.willChange = close ? 'transform' : '';
+      }
       const near = z > -1500 && z < n1 * .7 && op > .3;
       if (near !== st.near) {
         st.near = near;
         el.classList.toggle('is-near', near);
         if (el.tagName === 'BUTTON') el.tabIndex = near ? 0 : -1;
       }
+    }
+
+    // The big title flies past her first. Coming back up, it is there a moment before it shows, at
+    // its normal size and far too faint to see, so it isn't painted for the first time at its largest
+    let titleAt = '';
+    function showTitle(z) {
+      setOp(titleState, title, z, PERS * .17, PERS * .72);
+      const soon = !titleState.op && z < PERS * .72 + 700;
+      if (soon !== titleState.soon) {
+        titleState.soon = soon;
+        if (soon) { title.style.visibility = 'visible'; title.style.opacity = .002; }
+        else if (!titleState.op) { title.style.visibility = 'hidden'; title.style.opacity = 0; }
+      }
+      const at = titleState.op ? z.toFixed(1) : '0';
+      if (at !== titleAt) { titleAt = at; title.style.transform = `translate(-50%,-50%) translateZ(${at}px)`; }
     }
 
     function update(rTop, rBot, it) {
@@ -537,7 +566,7 @@ window.Love.later(() => {
       lastCam = cam;
       world.style.transform = `translate3d(0,0,${cam.toFixed(1)}px)`;
       const tz = TITLE_Z + cam;
-      setOp(titleState, title, tz, PERS * .17, PERS * .72);
+      showTitle(tz);
       // the photos wait shyly behind the title until it starts flying past
       const shy = clamp(.22 + (tz + 40) / 360, .22, 1);
       cards.forEach(c => setOp(c, c.el, c.z + cam, PERS * .06, PERS * .55, shy));
@@ -606,7 +635,7 @@ window.Love.later(() => {
     const wall = $('#wall');
     const BULBS = [['#ffe9a8', 'rgba(255,214,120,.45)'], ['#ffd1dc', 'rgba(255,160,190,.45)'], ['#fff3cf', 'rgba(255,230,160,.45)'], ['#ffc2d4', 'rgba(255,140,180,.42)']];
     const developed = new Set();
-    let lastW = 0, io = null, polas = [];
+    let lastW = 0, io = null, near = null, rows = [], wind = 0;
 
     function build() {
       if (!WALL.length) return;
@@ -620,6 +649,15 @@ window.Love.later(() => {
       const cardH = 9 + (pw - 18) + 50;
       const yAt = x => 14 + 4 * sag * (x / W) * (1 - x / W);
 
+      // a string she can't see doesn't twinkle, swing or feel the wind
+      if (near) near.disconnect();
+      near = new IntersectionObserver(es => es.forEach(e => {
+        const row = rows.find(x => x.el === e.target);
+        if (!row) return;
+        row.near = e.isIntersecting;
+        row.el.classList.toggle('is-offscreen', !row.near);
+        if (row.near) blow(row);
+      }), { rootMargin: '12% 0px' });
       if (io) io.disconnect();
       io = new IntersectionObserver(es => es.forEach(e => {
         if (!e.isIntersecting) return;
@@ -629,20 +667,31 @@ window.Love.later(() => {
       }), { threshold: .35 });
 
       root.innerHTML = '';
+      rows = [];
       for (let r = 0; r * per < WALL.length; r++) {
         const row = document.createElement('div');
-        row.className = 'string-row';
+        row.className = 'string-row is-offscreen';
+        const photos = [];
         row.style.height = Math.round(14 + sag + cardH + 56) + 'px';
         const sh = Math.round(sag + 40);
         row.innerHTML = `<svg class="string-line" width="${W}" height="${sh}" viewBox="0 0 ${W} ${sh}" aria-hidden="true"><path d="M-6 14Q${W / 2} ${(14 + 2 * sag).toFixed(1)} ${W + 6} 14"/></svg>`;
+        // Neighbours twinkle by turns, but the lights of a string share three rhythms:
+        // three small animations per string instead of one for every single bulb.
+        const lights = [1.5, 2.2, 3].map(tw => {
+          const g = document.createElement('span');
+          g.className = 'bulbs';
+          g.style.cssText = `--tw:${(tw * rand(.88, 1.12)).toFixed(2)}s;--twd:${(-rand(0, 3)).toFixed(2)}s`;
+          row.appendChild(g);
+          return g;
+        });
         const nb = Math.max(6, Math.round(W / 46));
         for (let b = 1; b < nb; b++) {
           const x = b / nb * W;
           const [bc, bg] = pick(BULBS);
           const bulb = document.createElement('span');
           bulb.className = 'bulb';
-          bulb.style.cssText = `left:${x.toFixed(1)}px;top:${(yAt(x) + 2).toFixed(1)}px;--bc:${bc};--bg:${bg};--tw:${rand(1.4, 3.2).toFixed(2)}s;--twd:${(-rand(0, 3)).toFixed(2)}s`;
-          row.appendChild(bulb);
+          bulb.style.cssText = `left:${x.toFixed(1)}px;top:${(yAt(x) + 2).toFixed(1)}px;--bc:${bc};--bg:${bg}`;
+          lights[(b + r) % 3].appendChild(bulb);
         }
         const ids = [];
         for (let k = r * per; k < Math.min(WALL.length, r * per + per); k++) ids.push(k);
@@ -653,7 +702,8 @@ window.Love.later(() => {
           p.className = 'polaroid' + (developed.has(i) ? ' is-developed' : '');
           p.dataset.i = i;
           p.dataset.k = k;
-          p.style.cssText = `left:${(x - pw / 2).toFixed(1)}px;top:${(y + 2).toFixed(1)}px;width:${pw}px;--rot:${rand(-5, 5).toFixed(1)}deg;--dur:${rand(3.6, 5.6).toFixed(2)}s;--delay:${(-rand(0, 4)).toFixed(2)}s;--wk:${rand(.7, 1.3).toFixed(2)}`;
+          p.style.cssText = `left:${(x - pw / 2).toFixed(1)}px;top:${(y + 2).toFixed(1)}px;width:${pw}px;--rot:${rand(-5, 5).toFixed(1)}deg;--dur:${rand(3.6, 5.6).toFixed(2)}s;--delay:${(-rand(0, 4)).toFixed(2)}s`;
+          photos.push({ el: p, k: rand(.7, 1.3), shown: '' });
           p.innerHTML = `<span class="pin-clip" aria-hidden="true"></span><button class="polaroid-card" type="button" aria-label="${esc(WALL[i].caption || 'Open photo')}"><span class="polaroid-photo"></span><span class="polaroid-cap">${esc(WALL[i].caption || '')}</span></button>`;
           $('.polaroid-photo', p).appendChild(photoImg(i, undefined, true, WALL));
           $('.polaroid-card', p).addEventListener('click', () => Lightbox.open(WALL, i));
@@ -661,8 +711,16 @@ window.Love.later(() => {
           if (!developed.has(i)) io.observe(p);
         });
         root.appendChild(row);
+        rows.push({ el: row, photos, near: false });
+        near.observe(row);
       }
-      polas = $$('.polaroid', root);
+    }
+    // the wind of right now, for the photos of one string
+    function blow(row) {
+      for (const p of row.photos) {
+        const s = wind ? (wind * p.k).toFixed(1) + 'deg' : '';
+        if (s !== p.shown) p.el.style.rotate = p.shown = s;
+      }
     }
 
     function init() {
@@ -681,19 +739,17 @@ window.Love.later(() => {
       }
     }
 
-    // the photos sway in the wind of her scrolling (the wind goes straight onto each photo,
-    // so the lights and strings around them don't have to restyle on every frame)
+    // the photos sway in the wind of her scrolling
     function start() {
       if (!WALL.length || REDUCED) return;
-      let vis = false, wind = 0, shown = '';
+      let vis = false;
       new IntersectionObserver(es => es.forEach(e => (vis = e.isIntersecting))).observe(wall);
       Scroll.onFrame((dt, vel) => {
         if (!vis && !wind) return false;
         const tgt = vis ? clamp(-vel * .45, -10, 10) : 0;
         wind += (tgt - wind) * Math.min(1, .07 * dt / 16.67);
         if (!tgt && Math.abs(wind) < .03) wind = 0;
-        const s = wind.toFixed(2);
-        if (s !== shown) { shown = s; for (const p of polas) p.style.setProperty('--wind', s); }
+        for (const row of rows) if (row.near) blow(row);
         return wind !== 0;      // still swaying back: keep the frames coming
       });
     }
@@ -725,7 +781,7 @@ window.Love.later(() => {
       if (dir) {
         sfx('photo');
         if (!REDUCED) {
-          frame.animate([
+          move(frame, [
             { transform: `perspective(900px) translateX(${dir * 60}px) rotateY(${dir * -28}deg)`, opacity: 0 },
             { transform: 'perspective(900px) rotate(-1deg)', opacity: 1 }
           ], { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)' });
@@ -787,7 +843,7 @@ window.Love.later(() => {
     const btn = $('#btnNextReason');
     const reasons = (CFG.reasons || []).filter(Boolean);
     const BGS = ['#ffe4ea', '#fff3e6', '#f4e9ff', '#ffe9dd', '#ffeef6', '#fdf1e7'];
-    let cards = [], idx = 0, animating = false, visible = false, flipT = 0;
+    let cards = [], depths = [], idx = 0, animating = false, visible = false, flipT = 0;
 
     function flipTop(delay = 420) {
       clearTimeout(flipT);
@@ -803,12 +859,13 @@ window.Love.later(() => {
     function layout() {
       cards.forEach((c, i) => {
         const depth = i - idx;
-        if (depth < 0) { c.classList.add('is-hidden'); c.classList.remove('is-top'); return; }
-        c.classList.toggle('is-hidden', depth > 2);
+        c.classList.toggle('is-hidden', depth < 0 || depth > 2);
         c.classList.toggle('is-top', depth === 0);   // only the card on top lets its heart beat
-        c.style.setProperty('--depth', Math.min(depth, 3));
-        c.style.transform = '';
-        c.style.opacity = '';
+        if (depth < 0) return;
+        const d = Math.min(depth, 3);
+        if (depths[i] !== d) c.style.setProperty('--depth', depths[i] = d);
+        if (c.style.transform) c.style.transform = '';
+        if (c.style.opacity) c.style.opacity = '';
       });
       const total = cards.length - 1;
       const last = idx >= cards.length - 1;
@@ -828,7 +885,7 @@ window.Love.later(() => {
         if (!REDUCED) {
           cards.forEach((c, i) => {
             if (i > 2) return;
-            c.animate([{ opacity: 0, transform: 'translateY(40px) scale(.9)' }, { opacity: 1 }],
+            move(c, [{ opacity: 0, transform: 'translateY(40px) scale(.9)' }, { opacity: 1 }],
               { duration: 500, delay: (2 - i) * 90, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
           });
         }
@@ -1080,70 +1137,13 @@ window.Love.later(() => {
   /* ------------------------------------------------------------------ */
   /*  a night sky for the ending                                         */
   /* ------------------------------------------------------------------ */
-  const Stars = (() => {
-    const cv = $('#stars');
-    const ctx = cv.getContext('2d');
-    let W = 0, H = 0, stars = [], shoot = null, raf = 0, visible = false, nextShoot = 0;
-
-    function resize() {
-      const r = cv.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      W = r.width;
-      H = r.height;
-      cv.width = Math.round(W * DPR);
-      cv.height = Math.round(H * DPR);
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const n = Math.min(260, Math.round(W * H / (small() ? 5200 : 7000)));
-      stars = Array.from({ length: n }, () => {
-        const y = rand(H * .06, H);
-        return { x: rand(0, W), y, r: rand(.4, 1.6), a: rand(.3, 1) * clamp((y / H - .04) * 2.6, 0, 1), tw: rand(0, 6.28), sp: rand(.0008, .0025) };
-      });
+  const Stars = {
+    init() {
+      const cv = $('#stars'), tell = Draw.on(cv, 'stars');
+      new IntersectionObserver(es => es.forEach(e => tell('seen', { on: e.isIntersecting }))).observe(cv);
+      if (window.ResizeObserver) new ResizeObserver(tell.fit).observe(cv.parentElement);
     }
-    function loop(t) {
-      if (!visible) { raf = 0; return; }
-      raf = requestAnimationFrame(loop);
-      ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#fff';
-      for (const s of stars) {
-        ctx.globalAlpha = s.a * (.55 + .45 * Math.sin(t * s.sp + s.tw));
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, 6.283);
-        ctx.fill();
-      }
-      if (!shoot && t > nextShoot && !REDUCED) {
-        shoot = { x: rand(W * .3, W * .95), y: rand(H * .1, H * .5), vx: -rand(6, 9), vy: rand(2.5, 4), life: 0 };
-        nextShoot = t + rand(2500, 6500);
-      }
-      if (shoot) {
-        shoot.life++;
-        shoot.x += shoot.vx;
-        shoot.y += shoot.vy;
-        const tx = shoot.x - shoot.vx * 14, ty = shoot.y - shoot.vy * 14;
-        const g = ctx.createLinearGradient(shoot.x, shoot.y, tx, ty);
-        g.addColorStop(0, 'rgba(255,255,255,.95)');
-        g.addColorStop(1, 'rgba(255,180,210,0)');
-        ctx.globalAlpha = Math.max(0, 1 - shoot.life / 60);
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(shoot.x, shoot.y);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-        if (shoot.life > 60) shoot = null;
-      }
-      ctx.globalAlpha = 1;
-    }
-    function init() {
-      resize();
-      new IntersectionObserver(es => es.forEach(e => {
-        visible = e.isIntersecting;
-        if (visible && !raf) raf = requestAnimationFrame(loop);
-      })).observe(cv);
-      if (window.ResizeObserver) new ResizeObserver(resize).observe(cv.parentElement);
-    }
-    return { init };
-  })();
+  };
 
   /* ------------------------------------------------------------------ */
   /*  the ending: our photos become one big heart                        */
@@ -1194,7 +1194,8 @@ window.Love.later(() => {
         if (t && +t.dataset.i >= 0) Lightbox.open(HEART, +t.dataset.i);
       });
 
-      $('#closingTitle').textContent = txt('finale.closingTitle', 'Happy Monthsary');
+      bigWords($('.finale-title'), txt('finale.title', 'I love you'), true);
+      bigWords($('#closingTitle'), txt('finale.closingTitle', 'Happy Monthsary'), true);
 
       let kisses = 0;
       const kissVoice = String((CFG.finale || {}).kissVoice || '').trim();
@@ -1243,7 +1244,7 @@ window.Love.later(() => {
   /* ------------------------------------------------------------------ */
   const Rail = (() => {
     const rail = $('#rail'), dotsEl = $('#railDots'), fillEl = $('#railFill');
-    let secs = [], dots = [], tops = [], active = -1, fillShown = '', flashT = 0;
+    let secs = [], dots = [], tops = [], spots = [], active = -1, fillShown = '', flashT = 0;
 
     function start() {
       secs = $$('#main > [data-chapter]').filter(s => !s.hidden);
@@ -1259,17 +1260,24 @@ window.Love.later(() => {
       });
       Scroll.add($('#main'), () => {}, {
         onMeasure: () => {
-          tops = secs.map(s => Scroll.docTop(s));
-          const max = Scroll.maxY || 1;
-          dots.forEach((d, i) => d.style.top = (clamp((tops[i] - Scroll.vh * .5) / max, 0, 1) * 100).toFixed(2) + '%');
+          const max = Scroll.maxY || 1, gap = 15 / (rail.clientHeight || 320);
+          tops = secs.map((s, i) => i ? Scroll.docTop(s) - Scroll.vh * .5 : 0);       // here a chapter begins
+          // its place on the line (the dots of short chapters keep a little distance)
+          spots = tops.map(t => clamp(t / max, 0, 1));
+          for (let i = 1; i < spots.length; i++) spots[i] = Math.max(spots[i], spots[i - 1] + gap);
+          for (let i = spots.length - 1, end = 1; i > 0; i--) { spots[i] = Math.min(spots[i], end); end = spots[i] - gap; }
+          dots.forEach((d, i) => d.style.top = (spots[i] * 100).toFixed(2) + '%');
         }
       });
       Scroll.onFrame(() => {
-        const y = Scroll.y, max = Scroll.maxY || 1;
-        const f = clamp(y / max, 0, 1).toFixed(4);
-        if (f !== fillShown) { fillShown = f; fillEl.style.transform = `scaleY(${f})`; }
+        const y = Scroll.y, last = tops.length - 1;
+        if (last < 0) return;
         let a = 0;
-        for (let i = 0; i < tops.length; i++) if (tops[i] <= y + Scroll.vh * .5) a = i;
+        for (let i = 1; i <= last; i++) if (tops[i] <= y) a = i;
+        // the line fills from dot to dot
+        const next = a < last ? tops[a + 1] : Scroll.maxY, end = a < last ? spots[a + 1] : 1;
+        const f = (spots[a] + (end - spots[a]) * clamp((y - tops[a]) / Math.max(next - tops[a], 1), 0, 1)).toFixed(4);
+        if (f !== fillShown) { fillShown = f; fillEl.style.transform = `scaleY(${f})`; }
         if (a === active) return;
         const first = active === -1;
         active = a;
@@ -1291,11 +1299,15 @@ window.Love.later(() => {
   /* ------------------------------------------------------------------ */
   /*  parts she can't see rest: their endless little animations pause    */
   /*  (see .is-offscreen in style.css), so her phone only works on what  */
-  /*  is on screen                                                       */
+  /*  is on screen. They all sleep from the start (see index.html), also */
+  /*  while she is still at the lock and the envelope                    */
   /* ------------------------------------------------------------------ */
   const Rest = (() => {
     function start() {
-      if (!window.IntersectionObserver) return;
+      if (!window.IntersectionObserver) {
+        $$('.is-offscreen').forEach(s => s.classList.remove('is-offscreen'));
+        return;
+      }
       const io = new IntersectionObserver(es => es.forEach(e =>
         e.target.classList.toggle('is-offscreen', !e.isIntersecting)), { rootMargin: '8% 0px' });
       $$('#main > section:not(#memories), #fly, #wall').forEach(s => io.observe(s));
@@ -1306,30 +1318,42 @@ window.Love.later(() => {
   /* ------------------------------------------------------------------ */
   /*  start it all                                                       */
   /* ------------------------------------------------------------------ */
+  // Her page is put together piece by piece while the envelope waits (see build in content.js).
+  // Each chapter sleeps ("inert", see index.html) until its piece is done.
   const Chapters = {
-    build() {
-      $$('.split').forEach(splitWords);
-      Hero.build();
-      Together.build();
-      Story.build();
-      Letter.build();
-      Fly.build();
-      Gallery.init();
-      Deck.build();
-      Wish.build();
-      Finale.build();
+    pieces() {
+      const drawn = f => () => { f(); return 'drawn'; };                // (buildSoon waits a moment after these)
+      const chapter = (id, build) => () => { const s = $('#' + id); s.inert = false; s.removeAttribute('inert'); build(); };
+      return [
+        chapter('music', L.Player.init),            // (this one is done at the latest when she says yes: see intro.js)
+        () => $$('.split').forEach(splitWords),
+        chapter('hero', Hero.build),
+        chapter('together', Together.build),
+        chapter('story', Story.build),
+        chapter('letterSection', Letter.build),
+        chapter('memories', Fly.build),
+        Gallery.init,
+        chapter('reasons', Deck.build),
+        chapter('wish', Wish.build),
+        chapter('finale', Finale.build),
+        Page.prepare,
+        // now it is drawn, right behind the envelope: one part after the other, so that
+        // nothing in front of it has to wait
+        drawn(() => $('#main').classList.add('is-ready', 'is-parts')),
+        ...['.hero-bg', '.ht-month', '.ht-happy', '.hero-content > :not(.hero-title)', '.hang', '.bouquet', '', '#together'].map(p =>
+          drawn(() => $$(p ? (p[0] === '#' ? p : '#hero ' + p) : '#hero').forEach(e => e.classList.add('is-drawn')))),
+        () => $('#main').classList.remove('is-parts')
+      ];
     }
   };
 
   const Page = {
     started: false,
-    start() {
-      if (this.started) return;
-      this.started = true;
+    // everything that can be ready before she arrives
+    prepare() {
       $$('#main .fx3d').forEach(el => Scroll.fx3d(el));
       $$('#main .fx-side').forEach(el => Scroll.fx3d(el, { inLen: .55 }));
-      Hero.start();
-      Together.start();
+      Hero.prepare();
       Story.start();
       Letter.start();
       Fly.start();
@@ -1337,6 +1361,13 @@ window.Love.later(() => {
       Deck.start();
       Finale.start();
       Rail.start();
+      Scroll.prepare();
+    },
+    start() {
+      if (Page.started) return;
+      Page.started = true;
+      Hero.start();
+      Together.start();
       Rest.start();
       Scroll.start();
       L.Player.refresh();

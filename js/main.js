@@ -6,4 +6,5 @@
 (() => {
   'use strict';
   window.Love.LockFX.init();
+  window.Love.Practice.begin();
 })();

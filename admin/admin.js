@@ -381,7 +381,7 @@
       hint: `The photos that fly together into a big heart at the very end. They only show here, each one once. The heart has ${HEART_SPOTS} spots, and the spots without a photo stay pink.`,
       fields: [{ type: 'photos', path: 'heartPhotos', spots: HEART_SPOTS, over: `only ${HEART_SPOTS} fit in the heart` }] },
     { id: 'songs', icon: '🎶', title: 'Songs', open: true,
-      hint: 'One song plays in full when the envelope opens. In "The Soundtrack of Us", each song plays only the piece you choose, 30 seconds at most. mp3 or m4a, 25 MB at most each.',
+      hint: 'The songs you choose for the envelope play in full, one after the other. In "The Soundtrack of Us", each song plays only the piece you choose, 30 seconds at most. mp3 or m4a, 25 MB at most each.',
       fields: [{ type: 'songs' }, { type: 'text', path: 'music.subtitle', label: 'Line under the music title' }] },
     { id: 'names', icon: '💕', title: 'Names & your date', short: 'Names',
       fields: [
@@ -884,24 +884,59 @@
     const wrap = el('div', 'songs');
     const list = el('div', 'song-list');
     const hasFile = s => isMedia(s.src) || isBox(s);
-    // the song for the envelope: the one you chose, or else the first one that has a file
-    const openingOf = songs => songs.find(s => s.opening === true && hasFile(s)) || songs.find(hasFile);
+    const nameOf = s => s.title || 'Untitled';
+    const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
-    const pick = el('label', 'field open-song', `<span class="f-label">💌 When the envelope opens, this song plays</span><span class="f-help">All of it, from the beginning to the end. It goes on while she scrolls.</span>`);
+    /* the songs for the envelope, in the order you choose them. Each song keeps its place in
+       that order: opening: 1, 2, 3… (true is from before there was an order: it counts as 1) */
+    const turn = s => (s.opening === true ? 1 : +s.opening || 0);
+    const chosen = () => data.songs.filter(s => turn(s) > 0).sort((a, b) => turn(a) - turn(b));
+    function number(order) {
+      data.songs.forEach(s => delete s.opening);
+      order.forEach((s, i) => { s.opening = i + 1; });
+    }
+
+    const pick = el('div', 'field open-songs', `<span class="f-label">💌 Songs when the envelope opens</span><span class="f-help">Choose the 1st song, then the 2nd, then the 3rd… Each one plays from the beginning to the end, then the next one starts by itself. After the last one, the 1st plays again.</span>`);
+    const openList = el('ol', 'open-list');
     const sel = el('select', 'f-input');
-    pick.appendChild(sel);
+    pick.append(openList, sel);
     sel.addEventListener('change', () => {
-      data.songs.forEach((s, i) => { if (i === +sel.value) s.opening = true; else delete s.opening; });
+      const s = data.songs[+sel.value];
+      if (sel.value === '' || !s) return;
+      const order = chosen().concat(s);
+      number(order);
       changed();
-      draw();
-      toast('Song for the envelope chosen ♡ Remember to Save.', 'ok');
+      drawOpen();
+      toast(`${nth(order.length)} song for the envelope chosen ♡ Remember to Save.`, 'ok');
     });
-    function drawPick() {
-      const songs = data.songs, now = openingOf(songs);
-      sel.innerHTML = songs.map((s, i) => `<option value="${i}"${hasFile(s) ? '' : ' disabled'}>${esc((s.title || 'Untitled') + (hasFile(s) ? '' : ' (no song file yet)'))}</option>`).join('')
-        || '<option value="">Add a song first</option>';
-      sel.value = now ? String(songs.indexOf(now)) : '';
-      sel.disabled = !now;
+    const badges = new Map();             // song -> its little "plays 1st" on its card
+    function drawOpen() {
+      const songs = data.songs, order = chosen(), first = songs.find(hasFile);
+      number(order);                      // always 1, 2, 3… without a gap
+      openList.innerHTML = '';
+      order.forEach((s, i) => {
+        const row = el('li', 'open-row', `<b class="open-num">${i + 1}</b><span class="open-name">${esc(nameOf(s))}<small>${hasFile(s) ? esc(s.artist || '') : 'no song file yet, so it is skipped'}</small></span>`);
+        row.appendChild(tools(order, i, () => { number(order); drawOpen(); }));
+        openList.appendChild(row);
+      });
+      if (!order.length) {
+        openList.appendChild(el('li', 'open-none', first
+          ? `Nothing chosen yet, so “${esc(nameOf(first))}” plays, again and again.`
+          : 'Add a song below first. Then choose it here.'));
+      }
+      const free = songs.map((s, i) => [s, i]).filter(([s]) => !turn(s));
+      sel.innerHTML = `<option value="">${free.length ? `＋ Choose the ${nth(order.length + 1)} song…` : 'All your songs are in the list ♡'}</option>` +
+        free.map(([s, i]) => `<option value="${i}"${hasFile(s) ? '' : ' disabled'}>${esc(nameOf(s) + (hasFile(s) ? '' : ' (no song file yet)'))}</option>`).join('');
+      sel.value = '';
+      sel.setAttribute('aria-label', `Choose the ${nth(order.length + 1)} song for the envelope`);
+      sel.disabled = !free.some(([s]) => hasFile(s));
+      sel.hidden = !songs.length;
+      badges.forEach((b, s) => {
+        const at = order.indexOf(s);
+        const say = at >= 0 ? `💌 plays ${nth(at + 1)}` : !order.length && s === first ? '💌 opens the envelope' : '';
+        b.textContent = say;
+        b.hidden = !say;
+      });
     }
     const addBox = btn('+ Add the music box', 'btn btn-soft', () => {
       data.songs.push({ title: 'A Little Lullaby', artist: 'music box ♡', src: 'musicbox', cover: '', note: 'a tiny melody, just for you', lyric: '' });
@@ -917,8 +952,9 @@
       const songs = data.songs || (data.songs = []);
       if (hush) hush();
       list.innerHTML = '';
-      drawPick();
+      badges.clear();
       songs.forEach((s, i) => list.appendChild(card(s, i)));
+      drawOpen();
       busy.forEach(b => list.appendChild(b.el));
       addBox.hidden = songs.some(isBox);
       if (!songs.length && !busy.length) list.appendChild(el('p', 'muted', 'No songs yet. Add one below ♫'));
@@ -931,7 +967,7 @@
         : isMedia(s.src) ? '✓ Song uploaded'
           : `✗ No song file yet${s.src ? ` <span class="muted">(${esc(s.src)})</span>` : ''}`;
       c.innerHTML = `
-        <div class="obj-head"><span class="obj-num">Song ${i + 1}${s === openingOf(data.songs) ? ' <span class="badge">💌 opens the envelope</span>' : ''}</span></div>
+        <div class="obj-head"><span class="obj-num">Song ${i + 1} <span class="badge" hidden></span></span></div>
         <div class="two">
           <label class="field"><span class="f-label">Title</span><input class="f-input" data-k="title"></label>
           <label class="field"><span class="f-label">Artist</span><input class="f-input" data-k="artist"></label>
@@ -942,8 +978,9 @@
       $$('[data-k]', c).forEach(inp => {
         const k = inp.dataset.k;
         inp.value = s[k] || '';
-        inp.addEventListener('input', () => { s[k] = inp.value; changed(); if (k === 'title') drawPick(); });
+        inp.addEventListener('input', () => { s[k] = inp.value; changed(); if (k === 'title' || k === 'artist') drawOpen(); });
       });
+      badges.set(s, $('.badge', c));
       const fileRow = $('.song-file', c);
       if (isMedia(s.src)) {
         const a = el('audio');

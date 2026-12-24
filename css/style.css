@@ -37,10 +37,9 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--page);
-  scrollbar-color: #f2a7bb transparent;
-  scrollbar-width: thin;
+  scrollbar-width: none;                  /* (the line of chapters beside the page shows where she is) */
 }
-html.no-scroll, html.no-scroll body { overflow: hidden; }
+html::-webkit-scrollbar { display: none; }
 
 body {
   margin: 0;
@@ -56,9 +55,6 @@ body {
 }
 
 ::selection { background: #ffc2d4; color: var(--ink); }
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-thumb { background: #f2a7bb; border-radius: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
 
 img { display: block; max-width: 100%; }
 button { font: inherit; color: inherit; touch-action: manipulation; }
@@ -79,12 +75,15 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 }
 .eyebrow--light { color: #ffc6d6; }
 
+/* Everything that moves by itself only moves, turns, grows and fades: the graphics chip does
+   that alone. (Blurring, repainting or resizing while something moves is what makes a phone lag.) */
+/* (.004 is far too faint to see, but unlike 0 it lets the phone draw things before they appear) */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(24px); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: .004; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes riseIn { from { opacity: 0; transform: translateY(26px); filter: blur(6px); } }
+@keyframes fadeIn { from { opacity: .004; } to { opacity: 1; } }
+@keyframes riseIn { from { opacity: .004; transform: translateY(26px); } }
 @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } }
 @keyframes heartbeat {
   0%, 100% { transform: scale(1); }
@@ -94,9 +93,34 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   70% { transform: scale(1); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes shimmer { to { background-position: -200% 0; } }
-@keyframes write { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes eq { from { transform: scaleY(.18); } to { transform: scaleY(1); } }
+
+/* Big script words that are written from left to right, and a gold light that passes over them.
+   The words sit still inside a window with a soft edge, and the window moves (window and words
+   move against each other): nothing is ever drawn again, so it stays smooth. */
+.wr, .wr-in, .gl-in { display: block; }
+.wr {
+  width: 140%;
+  -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent);
+  mask-image: linear-gradient(90deg, #000 72%, transparent);
+}
+.wr-in { width: 71.4286%; }
+.gl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 44%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 50%, transparent);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.gl-in { width: 227.2727%; transform: translateX(44%); }
+@keyframes wrWindow { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes wrWords { from { transform: translateX(140%); } to { transform: none; } }
+@keyframes glWindow { from { transform: translateX(-100%); } 55%, 100% { transform: translateX(227.2727%); } }
+@keyframes glWords { from { transform: translateX(44%); } 55%, 100% { transform: translateX(-100%); } }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -116,8 +140,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
-  transition: transform .35s var(--ease-back), box-shadow .35s ease, background .35s ease,
-              opacity .35s ease, scale .5s var(--ease-back), translate .25s ease-out;
+  transition: transform .35s var(--ease-back), opacity .35s ease, scale .5s var(--ease-back), translate .25s ease-out;
 }
 .btn-yes {
   color: #fff;
@@ -125,7 +148,8 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   box-shadow: 0 12px 28px -8px rgba(201, 54, 102, .6), inset 0 1px 0 rgba(255, 255, 255, .4);
   overflow: hidden;
 }
-/* the shine slides across (moved with transform, so it costs the phone almost nothing) */
+/* the shine slides across (moved with transform, so it costs the phone almost nothing;
+   a tiny ready-made picture, because the graphics chip may stop for a moment to learn a new gradient) */
 .btn-yes::after {
   content: "";
   position: absolute;
@@ -133,7 +157,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   bottom: 0;
   left: 0;
   width: 250%;
-  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .5) 50%, transparent 62%);
+  background: url("data:image/webp;base64,UklGRhgBAABXRUJQVlA4TAwBAAAvoUAGEE0oaCNJOWb/ih8dRPR/AnCtmXO6yVfzD44bSVKk8N/pg4Hug653BMO2bSPJ9+4/7uWSiI3bNpI2UKG5O2e/8Ah+Xi6vx+Pxeu7rvE6llE+tddcHWEwtC5LgsQ54m1ADFICQ7QHbusFVwQ3oHUEULg9YGIud+7Gjv476BZXORmoF8HYkUQdLBcQPsNTJiIOlCqjBUofvYUNpDjKcYkmUCmhKoQFOKRWiBEGURENFEwiiBBuaJmnJjkLXVwynpcYKGjp6pqESJmnLLkDOpA2i1RmLI2lvGibIFomStqM0UYLMtnp6aEpDESPIFoGStqOaUYKsZDuFGlF+3Vo9fZqkRaunh7F/GWQA") 0 0 / 100% 100% no-repeat;
   transform: translateX(-60%);
   animation: btnShine 3.4s ease-in-out infinite;
   pointer-events: none;
@@ -187,17 +211,19 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 1s var(--ease-out), visibility 0s linear 1s, transform 1.2s var(--ease-out), filter 1s ease;
+  touch-action: none;                     /* (nothing to scroll before her page is open; see also "wheel" in js/core.js) */
+  transition: opacity 1s var(--ease-out), visibility 0s linear 1s, transform 1.2s var(--ease-out);
 }
 .scene.is-active {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition: opacity 1s var(--ease-out), visibility 0s, transform 1.2s var(--ease-out), filter 1s ease;
+  transition: opacity 1s var(--ease-out), visibility 0s, transform 1.2s var(--ease-out);
 }
-.scene.is-leaving { opacity: 0; transform: scale(1.08); filter: blur(10px); pointer-events: none; }
+.scene.is-leaving { opacity: 0; transform: scale(1.08); pointer-events: none; }
 
 /* ---------- 1 · lock ---------- */
+/* (js/draw.js paints this same dark room when the heart opens in it) */
 .scene-lock {
   color: #fff;
   background:
@@ -206,47 +232,82 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
     radial-gradient(50% 40% at 92% 22%, rgba(184, 50, 94, .32), transparent 70%),
     linear-gradient(165deg, #1a0a16 0%, #2a0c22 48%, #3d1230 100%);
 }
-.lock-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lock-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity 1.4s ease; }
 
-.lock-tilt { position: relative; z-index: 2; width: min(100%, 370px); perspective: 1000px; }
+/* Opening the page: three little hearts light up in the dark room while everything is drawn once,
+   far too faint to see (see "practice" in js/intro.js). Then the lock appears, and nothing has to
+   wait anymore. (If something goes wrong there, the lock appears by itself after a while.) */
+.lock-wait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+}
+/* (js lights them one by one as it gets further, so nothing ever seems to stand still) */
+.lock-wait svg { width: 15px; height: 15px; fill: #ff9fbd; opacity: .2; transition: opacity .4s ease, transform .4s ease; }
+.lock-wait svg.is-lit { opacity: 1; transform: scale(1.15); }
+.is-opening .lock-wait { animation: waitShow .5s ease .35s both; }
+.is-opening .lock-wait svg:first-child { animation: waitLight .5s ease .6s forwards; }
+.is-opening .lock-canvas { opacity: .004; transition: none; }
+.is-opening .lock-card { animation: cardWait 1.4s var(--ease-out) 7s backwards; }
+.is-opening:not(.is-drawing) .lock-tilt { visibility: hidden; animation: waitOver 0s linear 7s forwards; }   /* (the hearts come first) */
+@keyframes waitOver { to { visibility: visible; } }
+@keyframes waitShow { from { opacity: 0; } to { opacity: 1; } }
+@keyframes waitLight { to { opacity: 1; transform: scale(1.15); } }
+@keyframes cardWait { from { opacity: .004; transform: translateY(30px) scale(.96); } }
+
+/* the glowing heart opens like a window, and the envelope is right behind it */
+.scene-lock.is-window { z-index: 52; background: none; transition: none; pointer-events: none; }
+
+.lock-tilt { position: relative; z-index: 2; width: min(100%, 370px); transition: transform .6s cubic-bezier(.2, .7, .3, 1); }
 .lock-card {
   position: relative;
   width: 100%;
   padding: 24px 22px 16px;
   text-align: center;
   border-radius: 30px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04));
+  background: linear-gradient(160deg, rgba(82, 46, 73, .93), rgba(58, 24, 49, .9) 60%, rgba(66, 24, 52, .9));
   border: 1px solid rgba(255, 255, 255, .16);
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .18);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  animation: cardIn 1.4s var(--ease-out) .2s backwards;
-  transition: opacity .7s ease, scale .9s var(--ease-out), translate .9s var(--ease-out), filter .7s ease;
+  animation: cardIn 1.4s var(--ease-out) .1s backwards;
+  transition: opacity .7s ease, scale .9s var(--ease-out), translate .9s var(--ease-out);
 }
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(30px) scale(.96); filter: blur(6px); }
-}
-.lock-glare {
+@keyframes cardIn { from { opacity: .004; transform: translateY(30px) scale(.96); } }
+.lock-glare { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.lock-glare i {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 30%), rgba(255, 255, 255, .2), transparent 52%);
+  inset: -60%;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, .2), transparent 240px);
+  transition: transform .6s cubic-bezier(.2, .7, .3, 1);
 }
-.lock-card.is-away { opacity: 0; scale: .86; translate: 0 16px; filter: blur(8px); pointer-events: none; }
+.lock-card.is-away { opacity: 0; scale: .86; translate: 0 16px; pointer-events: none; }
 
 .lock-icon {
+  position: relative;
   width: 62px;
   margin: 0 auto 4px;
   transform-origin: 50% 6%;
   animation: lockSwing 4.5s ease-in-out infinite;
-  filter: drop-shadow(0 8px 18px rgba(255, 90, 140, .45));
-  transition: transform .5s var(--ease-back), filter .5s ease;
+  transition: transform .5s var(--ease-back);
 }
-.lock-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lock-icon::before {
+  content: "";
+  position: absolute;
+  inset: -34% -62%;
+  background: radial-gradient(closest-side, rgba(255, 126, 172, .95), rgba(255, 110, 160, .5) 45%, rgba(255, 90, 140, 0));
+  opacity: .42;
+  transform: translateY(7%);
+  transition: opacity .5s ease, transform .5s ease;
+}
+.lock-svg { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
 .lock-shackle { transform-origin: 38px 76px; transition: transform .6s var(--ease-back); }
-.lock-icon.is-open { animation: none; transform: scale(1.14); filter: drop-shadow(0 0 22px rgba(255, 140, 180, .95)); }
+.lock-icon.is-open { animation: none; transform: scale(1.14); }
+.lock-icon.is-open::before { opacity: 1; transform: none; }
 .lock-icon.is-open .lock-shackle { transform: translateY(-13px) rotate(-16deg); }
 @keyframes lockSwing {
   0%, 100% { transform: rotate(-4deg); }
@@ -270,8 +331,18 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 }
 
 .pin { display: flex; justify-content: center; gap: 12px; margin: 18px 0 2px; }
-.pin-dot { width: 22px; height: 22px; }
+.pin-dot { position: relative; width: 22px; height: 22px; }
+.pin-dot::before {
+  content: "";
+  position: absolute;
+  inset: -52%;
+  background: radial-gradient(closest-side, rgba(255, 110, 160, .8), rgba(255, 110, 160, .42) 52%, rgba(255, 110, 160, 0));
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+.pin-dot.is-filled::before { opacity: 1; }
 .pin-dot svg {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -279,13 +350,12 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   fill: rgba(255, 255, 255, .08);
   stroke: rgba(255, 214, 226, .7);
   stroke-width: 1.5;
-  transition: fill .25s, stroke .25s, transform .3s var(--ease-back), filter .3s;
+  transition: transform .3s var(--ease-back);
 }
 .pin-dot.is-filled svg {
   fill: #ff7aa2;
   stroke: #ffb3c9;
   transform: scale(1.15);
-  filter: drop-shadow(0 0 6px rgba(255, 110, 160, .95));
 }
 .pin.is-error { animation: shake .55s ease; }
 /* a soft wave while the code is being checked online */
@@ -297,7 +367,6 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .pin.is-success .pin-dot svg {
   fill: #ffd2df;
   stroke: #fff;
-  filter: drop-shadow(0 0 10px #ff8fb1);
   animation: pinGlow .9s ease-in-out infinite alternate;
 }
 .pin.is-success .pin-dot:nth-child(2) svg { animation-delay: .08s; }
@@ -320,7 +389,6 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   font-style: italic;
   color: #ffd1de;
 }
-.lock-msg.is-shown { animation: msgIn .45s var(--ease-out); }
 
 .keypad {
   display: grid;
@@ -348,7 +416,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
-  transition: transform .18s ease, background .3s ease, box-shadow .3s ease, border-color .3s;
+  transition: transform .18s ease;
 }
 .key:hover { border-color: rgba(255, 180, 205, .5); box-shadow: 0 0 18px rgba(255, 120, 170, .35); }
 .key:active, .key.is-pressed { transform: scale(.9); background: rgba(255, 130, 170, .4); }
@@ -405,7 +473,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   transition: opacity .8s ease, transform 1.4s var(--ease-out);
 }
 .lock-heart-text.is-shown { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.lock-heart-text.is-gone { opacity: 0; transform: translate(-50%, -50%) scale(2.2); transition-duration: .6s; }
+.lock-heart-text.is-gone { opacity: 0; transform: translate(-50%, -50%) scale(2.2); transition-duration: .45s, .6s; }
 
 @media (max-height: 720px) {
   .lock-card { padding: 18px 18px 12px; }
@@ -426,6 +494,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .scene-envelope {
   z-index: 51;
   text-align: center;
+  will-change: transform;                 /* (once drawn it stays as it is, also while it fades) */
   background:
     radial-gradient(60% 45% at 18% 12%, rgba(255, 255, 255, .95), transparent 70%),
     radial-gradient(55% 45% at 88% 85%, rgba(242, 167, 187, .55), transparent 70%),
@@ -442,28 +511,12 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   transition: opacity 1.2s ease;
 }
 .scene-envelope.is-dim::after { opacity: 1; }
+.scene-envelope.is-leaving { transform: none; }          /* (the letter flies towards her; what's behind it only fades) */
 
-/* we fly through the glowing heart: the envelope appears inside it */
-.scene-envelope.is-iris {
-  opacity: 1;
-  visibility: visible;
-  transition: none;
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E");
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: calc(50% + var(--ixo, 0px)) calc(50% + var(--iyo, 0px));
-  mask-position: calc(50% + var(--ixo, 0px)) calc(50% + var(--iyo, 0px));
-  animation: iris 1.6s linear both;
-}
-@keyframes iris {
-  0% { -webkit-mask-size: 0 0; mask-size: 0 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
-  28% { -webkit-mask-size: var(--ih, 260px) var(--ih, 260px); mask-size: var(--ih, 260px) var(--ih, 260px); animation-timing-function: ease-in-out; }
-  40% { -webkit-mask-size: calc(var(--ih, 260px) * .86) calc(var(--ih, 260px) * .86); mask-size: calc(var(--ih, 260px) * .86) calc(var(--ih, 260px) * .86); animation-timing-function: cubic-bezier(.7, 0, .84, .3); }
-  100% { -webkit-mask-size: 420vmax 420vmax; mask-size: 420vmax 420vmax; }
-}
-.scene-envelope.is-iris .env-stage { animation: irisZoom 1.6s var(--ease-out) both; }
-@keyframes irisZoom { from { transform: scale(.72); filter: blur(5px); } }
+/* we fly through the glowing heart: the envelope waits right behind it, and comes closer */
+.scene-envelope.is-behind { opacity: 1; visibility: visible; transition: none; }
+.scene-envelope.is-near .env-stage { animation: comeNear 1.6s var(--ease-out) both; }
+@keyframes comeNear { from { transform: scale(.72); } }
 
 .env-stage {
   position: relative;
@@ -474,12 +527,77 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   width: 100%;
   max-width: 520px;
 }
-.scene-envelope.is-active .env-stage > * { animation: riseIn 1.1s var(--ease-out) backwards; }
-.scene-envelope.is-active .env-stage > :nth-child(1) { animation-delay: .45s; }
-.scene-envelope.is-active .env-stage > :nth-child(2) { animation-delay: .6s; }
-.scene-envelope.is-active .env-stage > :nth-child(3) { animation-delay: .8s; }
-.scene-envelope.is-active .env-stage > :nth-child(4) { animation-delay: 1.25s; }
-.scene-envelope.is-active .env-stage > :nth-child(5) { animation-delay: 1.45s; }
+.scene-envelope:is(.is-soon, .is-active) :is(.eyebrow, .env-title, .envelope-wrap, .env-question, .env-actions, .env-tease) {
+  animation: riseIn 1.1s var(--ease-out) .45s backwards;
+}
+.scene-envelope:is(.is-soon, .is-active) .env-title { animation-delay: .6s; }
+.scene-envelope:is(.is-soon, .is-active) .envelope-wrap { animation-delay: .8s; }
+.scene-envelope:is(.is-soon, .is-active) .env-question { animation-delay: 1.25s; }
+.scene-envelope:is(.is-soon, .is-active) .env-actions { animation-delay: 1.45s; }
+/* Just before the heart opens, the envelope is drawn already, far too faint to see. */
+.scene-envelope.is-soon { opacity: .004; visibility: visible; transition: none; }
+/* Until then everything on it holds still. */
+.scene-envelope:not(.is-active) :is(.eyebrow, .env-title, .envelope-wrap, .env-question, .env-actions, .env-tease,
+  .envelope, .env-shadow, .pl-hang), .scene-envelope:not(.is-active) .btn-yes::after { animation-play-state: paused; }
+/* While the page opens, everything that comes is drawn once, piece by piece, far too faint
+   to see, and turns a little, the way it will move later (see "practice" in js/intro.js). */
+.is-practice { visibility: hidden; transition: none !important; }
+.scene-envelope.is-practice { opacity: 1; background: none; }
+.is-practice .is-now { visibility: visible; animation: practice .3s linear both; }
+@keyframes practice {
+  from { opacity: .002; transform: rotate(-3deg) rotateX(10deg); }
+  to { opacity: .002; transform: rotate(8deg) rotateX(80deg); }
+}
+.unfold.is-practice .is-now { visibility: hidden; animation: practiceFold .3s linear both; }
+.unfold.is-practice .is-now .uf-face { visibility: visible; opacity: .002; }
+@keyframes practiceFold { to { transform: rotateX(-60deg); } }
+.key-try { position: absolute; inset: 0; opacity: .002; will-change: opacity; }
+.key-try, .key-try * { pointer-events: none; }
+.try-part { position: absolute; left: 50%; top: 30%; width: 200px; height: 200px; margin-left: -100px; font-style: normal; }
+.try-part * { animation: none !important; }
+.try-part .candle { left: 60%; top: 60%; width: 12px; height: 58px; }
+.try-part .candle + .candle { width: 12.4px; }
+html:not(.rm) .try-part .ph-tile { display: block; width: 58px; height: 58px; opacity: .5; transform: rotate(20deg) scale(.7); will-change: transform; }
+html:not(.rm) .try-part .ph-tile + .ph-tile { left: .4px; top: .4px; height: 42px; opacity: 1; transform: none; }
+.try-part .ph-glow { --a: .5; }
+/* (each little box is painted in another way: see "patches" in js/intro.js) */
+.try-patch { position: absolute; left: 100px; top: 100px; width: calc(320 * var(--dot)); height: calc(320 * var(--dot)); will-change: transform; }
+.try-patch > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.try-patch i { position: relative; float: left; width: calc(76 * var(--dot)); height: calc(76 * var(--dot)); overflow: hidden; background: linear-gradient(#fff, #ffe7ef); }
+.try-patch i:nth-child(2) { background: radial-gradient(#fff, rgba(255, 255, 255, 0)); }
+.try-patch i:nth-child(3) { border-radius: 9px; background: linear-gradient(rgba(255, 255, 255, .8), rgba(255, 231, 239, .4)); }
+.try-patch i:nth-child(4) { border-radius: 50%; background: radial-gradient(#fff, rgba(255, 255, 255, 0)); }
+.try-patch i:nth-child(5) { background: linear-gradient(#fff, #fee, #fff, #fee, #fff, #fee, #fff, #fee, #fff, #fee); }
+.try-patch i:nth-child(6) { background: conic-gradient(rgba(255, 255, 255, .5), #fee, #fdd, #fee, rgba(255, 255, 255, .5), #fff); }
+.try-patch i:nth-child(7) { opacity: .5; background: radial-gradient(#fff, rgba(255, 255, 255, 0)); }
+.try-patch i:is(:nth-child(8), :nth-child(9)) { border-radius: 24%; background: #fee; }
+.try-patch img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.try-patch i:nth-child(10) { overflow: visible; background: none; }
+.try-patch i:nth-child(10) img, .try-patch svg + i img { border-radius: 9px; opacity: .5; object-fit: fill; }
+.try-patch > svg + i { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 40px; background: none; }
+.try-patch svg + i > :is(b, img) { position: absolute; left: 0; top: 0; width: 40%; height: 40%; }
+.try-patch svg + i > img { left: 60%; }
+.try-patch b { border-radius: 9px; background: #fdd; }
+.try-soft > * { position: absolute; left: 0; top: 0; width: 6px; height: 300px; border-radius: 3px; box-shadow: 0 0 12px rgba(224, 87, 127, .6); transform: scaleY(.04); will-change: transform; }
+.try-soft b + b { transform: scaleY(.02); }
+.try-soft b + b + b { transform: scaleY(.007); }
+.try-soft i { width: 330px; height: 470px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .65), 0 0 40px rgba(255, 140, 180, .12); transform: scale(.12); }
+.try-word { position: absolute; color: #c36; font: 700 calc(200 * var(--dot)) / 1 serif; white-space: nowrap; will-change: transform; }
+.try-word svg { width: calc(320 * var(--dot)); height: calc(320 * var(--dot)); fill: #c36; }
+.try-round { position: absolute; width: 60px; height: 18px; overflow: hidden; border-radius: 9px; font-size: 16px; line-height: 1; will-change: transform; }
+.try-frames { position: absolute; left: 100px; top: 100px; pointer-events: none; }
+.try-frames i { position: absolute; width: 90px; height: 70px; overflow: hidden; border-radius: 22px; }
+.try-frames i + i { border-radius: 0; rotate: 7deg; }
+.try-frames i + i + i { overflow: visible; }
+.try-frames b { position: absolute; inset: 0; opacity: .002; background: linear-gradient(#f6c3d1, #ffe3ea); will-change: transform, opacity; transform: scale(1.03) rotate(1deg); }
+.try-frames i:nth-of-type(4) b { background: #f6c3d1; }
+.try-frames u { position: absolute; width: calc(var(--full) + 12px); height: calc(var(--full) + 8px); overflow: hidden; border-radius: 22px; }
+.try-frames u b { inset: 0 auto auto 0; width: var(--full); height: var(--full); transform: none; }
+.try-frames u:nth-of-type(1) b { width: 45px; height: 35px; }
+.try-frames u:is(:nth-of-type(1), :nth-of-type(3), :nth-of-type(4), :nth-of-type(5)) b { transform: translate(calc(.5 * var(--dot)), calc(.5 * var(--dot))); }
+.try-frames u:nth-of-type(4) b { opacity: 1; background: linear-gradient(rgba(246, 195, 209, .004), rgba(255, 227, 234, .004)); }
+.try-frames u:is(:nth-of-type(5), :nth-of-type(6)) b { opacity: 1; background: rgba(246, 195, 209, .004); }
+.try-frames u:nth-of-type(7) { width: var(--full); height: var(--full); rotate: 7deg; }
 
 .env-title {
   margin: -.15em 0 0;
@@ -498,10 +616,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 }
 .envelope-wrap.is-drop { transform: translateY(60vh) rotate(-9deg) scale(.8); opacity: 0; }
 
-.env-tilt {
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transform-style: preserve-3d;
-}
+.env-tilt { transform-style: preserve-3d; transition: transform .6s cubic-bezier(.2, .7, .3, 1); }
 .envelope {
   position: relative;
   width: 100%;
@@ -583,7 +698,6 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   z-index: 3;
   border-radius: 8px;
   overflow: hidden;
-  filter: drop-shadow(0 -2px 3px rgba(109, 26, 60, .14));
   pointer-events: none;
 }
 .env-front svg { display: block; width: 100%; height: 100%; }
@@ -607,11 +721,11 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   width: 100%;
   height: 58%;
   transform-origin: 50% 0;
-  filter: drop-shadow(0 3px 3px rgba(109, 26, 60, .2));
-  transition: transform .9s var(--ease-in-out) .35s, z-index 0s linear .8s;
+  transition: transform .9s var(--ease-in-out) .35s;
 }
 .env-flap svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.envelope.is-open .env-flap { transform: rotateX(180deg); z-index: 1; }
+.envelope.is-open .env-flap { transform: rotateX(180deg); }
+.envelope.is-flapped .env-flap { z-index: 1; }
 
 /* the chain around it, and the padlock (its keyhole sits right where the flap points) */
 .env-chain {
@@ -627,13 +741,12 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   position: absolute;
   top: 0;
   width: 51%;
-  height: 100%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='16' viewBox='0 0 34 16'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3d0'/%3E%3Cstop offset='.45' stop-color='%23e6bd72'/%3E%3Cstop offset='1' stop-color='%239a6a2c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none'%3E%3Crect x='3' y='3' width='19' height='10' rx='5' stroke='%236d3d12' stroke-opacity='.55' stroke-width='4.2'/%3E%3Crect x='3' y='3' width='19' height='10' rx='5' stroke='url(%23g)' stroke-width='3'/%3E%3C/g%3E%3Cg fill='url(%23g)' stroke='%236d3d12' stroke-opacity='.55' stroke-width='.7'%3E%3Crect x='18.5' y='5.9' width='19' height='4.2' rx='2.1'/%3E%3Crect x='-15.5' y='5.9' width='19' height='4.2' rx='2.1'/%3E%3C/g%3E%3C/svg%3E") 0 0 / auto 100% repeat-x;
-  filter: drop-shadow(0 3px 2px rgba(80, 10, 35, .32));
+  height: 21px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='22.4' viewBox='0 0 34 22.4'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3d0'/%3E%3Cstop offset='.45' stop-color='%23e6bd72'/%3E%3Cstop offset='1' stop-color='%239a6a2c'/%3E%3C/linearGradient%3E%3Cg id='l'%3E%3Crect x='3' y='3' width='19' height='10' rx='5'/%3E%3Crect x='37' y='3' width='19' height='10' rx='5'/%3E%3Crect x='-31' y='3' width='19' height='10' rx='5'/%3E%3C/g%3E%3Cpath id='k' d='M23.5 8h11M-10.5 8h11'/%3E%3C/defs%3E%3Cg fill='none' stroke='%23500a23' stroke-opacity='.0316' transform='translate(0 3.2)'%3E%3Cuse href='%23l' stroke-width='11.47'/%3E%3Cuse href='%23l' stroke-width='9.01'/%3E%3Cuse href='%23l' stroke-width='7.57'/%3E%3Cuse href='%23l' stroke-width='6.43'/%3E%3Cuse href='%23l' stroke-width='5.42'/%3E%3Cuse href='%23l' stroke-width='4.43'/%3E%3Cuse href='%23l' stroke-width='3.38'/%3E%3Cuse href='%23l' stroke-width='2.09'/%3E%3Cg stroke-linecap='round'%3E%3Cuse href='%23k' stroke-width='11.87'/%3E%3Cuse href='%23k' stroke-width='9.42'/%3E%3Cuse href='%23k' stroke-width='7.99'/%3E%3Cuse href='%23k' stroke-width='6.87'/%3E%3Cuse href='%23k' stroke-width='5.87'/%3E%3Cuse href='%23k' stroke-width='4.92'/%3E%3Cuse href='%23k' stroke-width='3.94'/%3E%3Cuse href='%23k' stroke-width='2.83'/%3E%3Cuse href='%23k' stroke-width='1.17'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none'%3E%3Crect x='3' y='3' width='19' height='10' rx='5' stroke='%236d3d12' stroke-opacity='.55' stroke-width='4.2'/%3E%3Crect x='3' y='3' width='19' height='10' rx='5' stroke='url(%23g)' stroke-width='3'/%3E%3C/g%3E%3Cg fill='url(%23g)' stroke='%236d3d12' stroke-opacity='.55' stroke-width='.7'%3E%3Crect x='18.5' y='5.9' width='19' height='4.2' rx='2.1'/%3E%3Crect x='-15.5' y='5.9' width='19' height='4.2' rx='2.1'/%3E%3C/g%3E%3C/svg%3E") 0 0 / auto 100% repeat-x;
   transition: transform 1s cubic-bezier(.5, 0, .85, .5), opacity .4s ease .45s;
 }
-.env-chain i:first-child { left: 0; transform-origin: 0 50%; transform: rotate(3deg); }
-.env-chain i:last-child { right: 0; transform-origin: 100% 50%; transform: rotate(-3deg); }
+.env-chain i:first-child { left: 0; transform-origin: 0 7.5px; transform: rotate(3deg); }
+.env-chain i:last-child { right: 0; transform-origin: 100% 7.5px; transform: rotate(-3deg); }
 .envelope.is-free .env-chain i:first-child { transform: translateY(46vh) rotate(64deg); opacity: 0; }
 .envelope.is-free .env-chain i:last-child { transform: translateY(46vh) rotate(-64deg); opacity: 0; }
 
@@ -648,9 +761,10 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   transition: transform 1s cubic-bezier(.5, 0, .85, .5), opacity .4s ease .45s;
 }
 .env-lock.is-fallen { transform: translate(-50%, -60.7%) translateY(62vh) rotate(38deg); opacity: 0; }
-/* a warm glow that calls for the key */
-.env-lock::before {
+/* a warm glow that calls for the key (::before breathes, ::after comes on when it's near) */
+.env-lock::before, .env-lock::after {
   content: "";
+  z-index: -1;
   position: absolute;
   left: -40%;
   top: 0;
@@ -662,8 +776,9 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   transition: opacity .4s ease;
   pointer-events: none;
 }
-.has-key .env-lock:not(.is-open)::before { animation: lockCall 1.5s ease-in-out .9s infinite alternate; }
-.env-lock.is-near::before { opacity: 1; animation: none !important; transform: scale(1.15); }
+.has-key .env-lock:not(.is-open)::before { will-change: transform, opacity; animation: lockCall 1.5s ease-in-out .9s infinite alternate; }
+.env-lock::after { transform: scale(1.15); }
+.env-lock.is-near::after { opacity: 1; }
 @keyframes lockCall { from { opacity: .1; transform: scale(.86); } to { opacity: .85; transform: scale(1.08); } }
 .pl-hang {
   position: absolute;
@@ -671,14 +786,16 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   transform-origin: 50% 16%;
   animation: lockSwing 4.5s ease-in-out infinite;
 }
-.env-lock.is-shaking .pl-hang { animation: lockRattle .55s ease, lockSwing 4.5s ease-in-out .55s infinite; }
+/* (the swing goes on, and the rattle comes on top with a property of its own:
+   two movements of the same property would be drawn by the page, not by the graphics chip) */
+.env-lock.is-shaking .pl-hang { animation: lockSwing 4.5s ease-in-out infinite, lockRattle .55s ease; }
 @keyframes lockRattle {
-  0%, 100% { transform: rotate(0deg); }
-  15% { transform: rotate(-13deg); }
-  32% { transform: rotate(11deg); }
-  50% { transform: rotate(-8deg); }
-  68% { transform: rotate(6deg); }
-  85% { transform: rotate(-3deg); }
+  0%, 100% { rotate: 0deg; }
+  15% { rotate: -13deg; }
+  32% { rotate: 11deg; }
+  50% { rotate: -8deg; }
+  68% { rotate: 6deg; }
+  85% { rotate: -3deg; }
 }
 .pl-btn {
   position: absolute;
@@ -694,7 +811,6 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 5px 6px rgba(80, 10, 35, .38));
   transition: transform .35s var(--ease-back);
 }
 .env-lock.is-near .pl-svg { transform: scale(1.07); }
@@ -732,7 +848,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   margin: 0;
   touch-action: none;
   transition: opacity .2s ease;
-  will-change: translate, rotate;
+  will-change: translate, rotate, scale;
 }
 
 /* ---------- her key: it falls to her, and she drags it to the padlock ---------- */
@@ -826,16 +942,12 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   transition: opacity .6s ease .4s;
 }
 .has-key .env-hint { opacity: 1; }
-.env-hint.is-pulse { animation: hintPulse .7s ease; }
-@keyframes hintPulse { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.09); } }
-.has-key .btn-yes {
+.has-key .btn-yes {              /* (it shrinks away, see sayYes in js/intro.js) */
   opacity: 0;
-  scale: .6 !important;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity .3s ease, scale .35s ease, visibility 0s linear .35s;
+  transition: opacity .3s ease, scale .35s ease;
 }
-.env-question.is-new { animation: msgIn .7s var(--ease-out); }
+.has-key .btn-yes::after { animation-play-state: paused; }      /* (paused, not gone: the button isn't painted anew) */
 
 .env-tease {
   min-height: 2.4em;                /* room for two lines, so nothing jumps when it speaks */
@@ -846,7 +958,6 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   line-height: 1.2;
   color: var(--rose-deep);
 }
-.env-tease.is-shown { animation: msgIn .45s var(--ease-out); }
 
 /* a phone held sideways: everything is smaller, so the padlock and her key fit together */
 @media (max-height: 500px) {
@@ -876,7 +987,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .scene-envelope.is-opening .env-actions,
 .scene-envelope.is-opening .env-tease,
 .btn-no.is-gone {
-  opacity: 0 !important;
+  opacity: 0;
   transform: translateY(12px);
   pointer-events: none;
   transition: opacity .5s ease, transform .5s ease;
@@ -900,6 +1011,9 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   opacity: 0;
   transition: opacity 1s ease;
 }
+/* (laid out while her key falls, and drawn, far too faint to see, while the envelope opens) */
+.unfold.is-laid { visibility: hidden; }
+.unfold.is-soon { opacity: .004; }
 .unfold.is-on::before { opacity: 1; }
 .unfold.is-revealed::before { background: radial-gradient(55% 45% at 50% 50%, rgba(255, 236, 242, .95), rgba(255, 200, 220, 0) 72%); }
 .unfold.is-zoom::before { opacity: 0; transition-duration: .8s; }
@@ -990,19 +1104,12 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .uf-title { position: relative; z-index: 1; margin: 0; line-height: 1; }
 .uf-happy {
   display: block;
-  padding: 0 .2em;
   font-size: 19cqw;
   line-height: 1.05;
   color: var(--rose-deep);
-  -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%);
-  mask-image: linear-gradient(90deg, #000 42%, transparent 58%);
-  -webkit-mask-size: 260% 100%;
-  mask-size: 260% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: 100% 0;
-  mask-position: 100% 0;
 }
+.uf-happy .wr { transform: translateX(-100%); }
+.uf-happy .wr-in { padding: 0 .2em; transform: translateX(140%); }
 .uf-month {
   display: block;
   padding-left: .12em;
@@ -1016,7 +1123,8 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 .uf-month .sw { display: inline-block; white-space: nowrap; }
 .uf-month .ch, .uf-month .ch-i { display: inline-block; }
 .uf-month .ch-i { opacity: 0; }
-.uf-paper.is-revealed .uf-happy { animation: write 1.3s var(--ease-in-out) forwards; }
+.uf-paper.is-revealed .uf-happy .wr { animation: wrWindow 1.3s var(--ease-in-out) forwards; }
+.uf-paper.is-revealed .uf-happy .wr-in { animation: wrWords 1.3s var(--ease-in-out) forwards; }
 .uf-paper.is-revealed .uf-month .ch-i { opacity: 1; animation: charIn .9s cubic-bezier(.2, .9, .25, 1) backwards; animation-delay: calc(.45s + var(--ci) * .055s); }
 .uf-name { margin: 0; font-size: 14cqw; line-height: 1.1; color: var(--wine); white-space: nowrap; }
 .uf-love { margin: 0; font-size: 5.4cqw; font-style: italic; color: var(--rose-deep); }
@@ -1027,7 +1135,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 }
 
 @keyframes charIn {
-  from { opacity: 0; transform: translate3d(0, .5em, -1em) rotateX(-95deg); }
+  from { opacity: .004; transform: translate3d(0, .5em, -1em) rotateX(-95deg); }
   to { opacity: 1; transform: none; }
 }
 
@@ -1038,14 +1146,19 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
   position: relative;
   z-index: 1;
   overflow-x: clip;
+  /* (the two soft spots only get the room they fill: over the whole, very tall page the
+     graphics chip needed ten times longer for every new part that scrolls into view) */
   background:
-    radial-gradient(1100px 700px at 0% 0%, #ffe3ea 0%, transparent 60%),
-    radial-gradient(900px 600px at 100% 12%, #f8e6ff 0%, transparent 60%),
+    radial-gradient(1100px 700px at 0 0, #ffe3ea 0%, transparent 60%) 0 0 / 660px 420px no-repeat,
+    radial-gradient(900px 600px at 100% 50%, #f8e6ff 0%, transparent 60%) 100% calc(12% - 274px) / 540px 720px no-repeat,
     linear-gradient(180deg, #fff5f6 0%, #fdedf1 35%, #fff6ef 62%, #fdecf1 82%, #fdecf1 100%);
   opacity: 0;
-  transition: opacity 1.4s ease .15s;
 }
-.main.is-entered { opacity: 1; }
+.main:is(.is-ready, .is-entered) { opacity: 1; }          /* (it waits, drawn, right behind the envelope) */
+.main > section[inert] { display: none; }                 /* (a chapter that isn't built yet costs nothing) */
+/* behind the envelope the first things she will see are drawn one after the other (see "pieces" in js/chapters.js) */
+.main.is-parts > :is(#hero, #together) { visibility: hidden; }
+.main.is-parts .is-drawn { visibility: visible !important; }
 
 .section { position: relative; padding: clamp(80px, 12vw, 140px) 20px; }
 .sec-head { position: relative; z-index: 1; max-width: 680px; margin: 0 auto clamp(36px, 6vw, 60px); text-align: center; }
@@ -1081,20 +1194,19 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2
 @property --hx { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --lin { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --st { syntax: "<number>"; inherits: false; initial-value: 0; }
-@property --wind { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --a { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --depth { syntax: "<number>"; inherits: false; initial-value: 0; }
 /* the children that read a scroll value from their parent */
 .split, .split .wd, .split .wd-i { --in: inherit; }
 .hero-bg, .blob, .bouquet, .hang, .hero-content, .hero-title, .ht-happy, .ht-month, .ht-month .sw, .ht-month .ch { --hx: inherit; }
 .letter-seal { --st: inherit; }
 /* (the photo heart's tiles and glow get --a straight from js, because the heart itself
-   beats: an "inherit" there would restyle every cell of its grid on every beat; and the
-   photos on the string get --wind straight from js too, so the lights around them rest) */
+   beats: an "inherit" there would restyle every cell of its grid on every beat) */
 
 .fx3d, .fx-side { --in: 0; --out: 0; }
 /* things that grow, shrink and tilt with her scroll: the phone draws them once and then
    only moves the finished picture, instead of redrawing them at every new size */
-html:not(.rm) :is(.fx3d, .fx-side, .ht-happy, .bouquet, .letter, .ph-tile) { will-change: transform; }
+html:not(.rm) :is(.fx3d, .fx-side, .ht-happy, .bouquet, .letter), html:not(.rm) .finale:not(.is-offscreen) .ph-tile { will-change: transform; }
 html:not(.rm) :is(.hero-content, .hang) { will-change: transform, opacity; }
 html:not(.rm) .fx3d {
   opacity: calc(var(--in) * (1 - var(--out)));
@@ -1147,14 +1259,18 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   height: 30vh;
   background: linear-gradient(180deg, rgba(255, 244, 246, 0), var(--page));
 }
+/* (soft clouds of colour: tiny pictures, that the graphics chip only has to stretch) */
 .blob {
   position: absolute;
-  border-radius: 50%;
+  max-width: none;
+  will-change: transform;
   animation: blobDrift 16s ease-in-out infinite alternate;
 }
-.blob--1 { width: 70vmax; height: 70vmax; left: -28vmax; top: -30vmax; background: radial-gradient(closest-side, rgba(255, 192, 210, .8), transparent); translate: 0 calc(var(--hx) * 30vh); }
-.blob--2 { width: 60vmax; height: 60vmax; right: -26vmax; top: -6vmax; background: radial-gradient(closest-side, rgba(236, 206, 255, .65), transparent); animation-delay: -5s; animation-duration: 19s; translate: 0 calc(var(--hx) * 18vh); }
-.blob--3 { width: 64vmax; height: 64vmax; left: 8vmax; bottom: -36vmax; background: radial-gradient(closest-side, rgba(255, 216, 192, .7), transparent); animation-delay: -9s; animation-duration: 22s; translate: 0 calc(var(--hx) * -10vh); }
+.blob--1 { --s: 70vmax; left: -28vmax; top: -30vmax; translate: 0 calc(var(--hx) * 30vh); }
+.blob--2 { --s: 60vmax; right: -26vmax; top: -6vmax; animation-delay: -5s; animation-duration: 19s; translate: 0 calc(var(--hx) * 18vh); }
+.blob--3 { --s: 64vmax; left: 8vmax; bottom: -36vmax; animation-delay: -9s; animation-duration: 22s; translate: 0 calc(var(--hx) * -10vh); }
+.blob { width: var(--s); height: var(--s); }
+@supports (width: round(1vmax, 1px)) { .blob { width: round(var(--s), 1px); height: round(var(--s), 1px); } }
 @keyframes blobDrift {
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(5vmax, 4vmax, 0) scale(1.12); }
@@ -1169,8 +1285,10 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   translate: 0 calc(var(--hx) * 34vh);
   opacity: calc(1 - var(--hx) * 1.1);
 }
-.main:not(.is-entered) .hero-content > * { opacity: 0; }
-.main.is-entered .hero-eyebrow { animation: fadeUp 1.2s var(--ease-out) .35s both; }
+/* all the entrances stand ready at their first moment ("held"), and begin when she arrives */
+.hero.is-held :is(.hero-eyebrow, .wr, .wr-in, .gl, .gl-in, .ch-i, .hero-name, .hero-line, .hero-heart, .scroll-cue,
+  .hang-item, .hang-sway, .bouquet, .blob, .hero-heart svg, .scroll-cue i) { animation-play-state: paused !important; }
+.hero.is-set .hero-eyebrow { animation: fadeUp 1.2s var(--ease-out) .35s both; }
 
 .hero-title { position: relative; margin: 0; font-weight: 400; line-height: 1; }
 .hero-title::before {
@@ -1182,28 +1300,26 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   pointer-events: none;
 }
 .ht-happy {
+  position: relative;
   display: block;
-  padding: .06em .32em .02em;
   font-size: clamp(3.6rem, 15vw, 8.6rem);
   line-height: 1.08;
-  background-image: linear-gradient(100deg, #8a1840 0%, #c93a69 22%, #e06c8f 38%, #e9b872 50%, #e06c8f 62%, #c93a69 78%, #8a1840 100%);
-  background-size: 200% 100%;
+  translate: 0 calc(var(--hx) * -46px);
+  scale: calc(1 + var(--hx) * .22);
+}
+.ht-happy :is(.wr-in, .gl-in) { padding: .06em .32em .02em; }
+.ht-happy .wr-in {
+  background-image: linear-gradient(100deg, #8a1840 4%, #c93a69 34%, #e06c8f 52%, #c93a69 70%, #93204a 96%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  -webkit-mask-image: linear-gradient(90deg, #000 42%, transparent 58%);
-  mask-image: linear-gradient(90deg, #000 42%, transparent 58%);
-  -webkit-mask-size: 260% 100%;
-  mask-size: 260% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: 100% 0;
-  mask-position: 100% 0;
-  translate: 0 calc(var(--hx) * -46px);
-  scale: calc(1 + var(--hx) * .22);
 }
-.main.is-entered .ht-happy { animation: write 1.9s var(--ease-in-out) .5s forwards, shimmer 8s linear 3s infinite; }
+.ht-happy .gl-in { color: #f0c17c; }
+.hero.is-set .wr { animation: wrWindow 1.9s var(--ease-in-out) .5s both; }
+.hero.is-set .wr-in { animation: wrWords 1.9s var(--ease-in-out) .5s both; }
+.hero.is-set .gl { animation: glWindow 8s linear 3s infinite; }
+.hero.is-set .gl-in { animation: glWords 8s linear 3s infinite; }
 
 .ht-month {
   display: block;
@@ -1232,9 +1348,8 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  opacity: 0;
 }
-.main.is-entered .ht-month .ch-i { opacity: 1; animation: charIn 1.1s cubic-bezier(.2, .9, .25, 1) backwards; animation-delay: calc(1.05s + var(--ci) * .065s); }
+.hero.is-set .ht-month .ch-i { animation: charIn 1.1s cubic-bezier(.2, .9, .25, 1) backwards; animation-delay: calc(1.05s + var(--ci) * .065s); }
 
 .hero-name { margin: .1em 0 0; font-weight: 400; line-height: 1; }
 .hero-name .script {
@@ -1245,7 +1360,7 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   color: var(--rose-deep);
   text-shadow: 0 6px 24px rgba(184, 50, 94, .2);
 }
-.main.is-entered .hero-name { animation: fadeUp 1.3s var(--ease-out) 2.1s both; }
+.hero.is-set .hero-name { animation: fadeUp 1.3s var(--ease-out) 2.1s both; }
 .hero-line {
   margin: .4rem auto 0;
   max-width: 30ch;
@@ -1254,10 +1369,10 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   line-height: 1.4;
   color: var(--ink-soft);
 }
-.main.is-entered .hero-line { animation: fadeUp 1.4s var(--ease-out) 2.55s both; }
+.hero.is-set .hero-line { animation: fadeUp 1.4s var(--ease-out) 2.55s both; }
 .hero-heart { width: 28px; margin: 20px auto 0; color: var(--rose); }
 .hero-heart svg { display: block; width: 100%; height: auto; fill: currentColor; animation: heartbeat 1.6s ease-in-out infinite; }
-.main.is-entered .hero-heart { animation: fadeUp 1s var(--ease-out) 3s both; }
+.hero.is-set .hero-heart { animation: fadeUp 1s var(--ease-out) 3s both; }
 
 .scroll-cue {
   display: flex;
@@ -1271,7 +1386,7 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   text-transform: uppercase;
   color: var(--ink-soft);
 }
-.main.is-entered .scroll-cue { animation: fadeIn 1.2s ease 3.5s both; }
+.hero.is-set .scroll-cue { animation: fadeIn 1.2s ease 3.5s both; }
 .scroll-cue i {
   display: block;
   width: 12px;
@@ -1296,11 +1411,10 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   opacity: calc(1 - var(--hx) * 1.15);
 }
 .hang-item { position: absolute; top: 0; width: 0; height: 0; }
-.main:not(.is-entered) .hang-item { opacity: 0; }
-.main.is-entered .hang-item { animation: hangDrop 1.3s cubic-bezier(.3, 1.3, .5, 1) calc(1.5s + var(--i) * .13s) backwards; }
+.hero.is-set .hang-item { animation: hangDrop 1.3s cubic-bezier(.3, 1.3, .5, 1) calc(1.5s + var(--i) * .13s) backwards; }
 @keyframes hangDrop { from { transform: translateY(calc((var(--len) + var(--cw) * 1.3 + 40) * -1px)); } }
 .hang-sway { position: absolute; left: 0; top: -30px; width: 0; height: 0; transform-origin: 0 0; }
-.main.is-entered .hang-sway { animation: hangSway var(--dur) ease-in-out var(--delay) infinite alternate; }
+.hero.is-set .hang-sway { animation: hangSway var(--dur) ease-in-out var(--delay) infinite alternate; }
 @keyframes hangSway { from { transform: rotate(calc(var(--sw) * -1)); } to { transform: rotate(var(--sw)); } }
 .hang-string {
   position: absolute;
@@ -1353,7 +1467,7 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
 .hang-heart svg { display: block; width: 100%; height: auto; fill: currentColor; }
 @media (hover: hover) { .hang-card:hover { scale: 1.12; } }
 
-/* bouquets (drawn by js) */
+/* bouquets (js/draw.js paints them, and lets them bloom) */
 .bouquet {
   position: absolute;
   bottom: -8px;
@@ -1361,37 +1475,15 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   width: clamp(180px, 48vw, 360px);
   height: auto;
   aspect-ratio: 320 / 440;
-  overflow: visible;
   pointer-events: none;
   transform-origin: 50% 100%;
-  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 98%);
-  mask-image: linear-gradient(180deg, #000 72%, transparent 98%);
 }
 .bouquet--left { left: max(-34px, -3vw); translate: calc(var(--hx) * -26vw) calc(var(--hx) * 16vh); rotate: calc(var(--hx) * -14deg); }
 .bouquet--right { right: max(-34px, -3vw); translate: calc(var(--hx) * 26vw) calc(var(--hx) * 16vh); rotate: calc(var(--hx) * 14deg); }
 @media (min-width: 900px) { .bouquet { width: clamp(300px, 28vw, 420px); } }
-.main.is-entered .bouquet { animation: sway 7s ease-in-out 4s infinite alternate; }
-.main.is-entered .bouquet--right { animation-duration: 8s; animation-delay: 4.6s; }
+.hero.is-set .bouquet { animation: sway 7s ease-in-out 4s infinite alternate; }
+.hero.is-set .bouquet--right { animation-duration: 8s; animation-delay: 4.6s; }
 @keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
-
-.bq-stem { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.bq-anim { opacity: 0; transform: scale(0); transform-box: view-box; transform-origin: 0 0; }
-/* Once they bloom, the open flower is their normal look and the animation only plays the
-   way there ("backwards" keeps each bud closed during its little delay). So when it ends,
-   nothing is left running: the phone stops treating the flowers as separate moving layers.
-   (Each ring of petals opens as one piece: see Flora in core.js.) */
-.main.is-entered .bouquet .bq-stem, .letter.is-writing .bq-stem { stroke-dashoffset: 0; animation: drawStem 1.9s var(--ease-out) var(--d, 0s) backwards; }
-.main.is-entered .bouquet .bq-anim, .letter.is-writing .bq-anim { opacity: 1; transform: none; }
-.main.is-entered .bouquet .bq-leaf, .letter.is-writing .bq-leaf { animation: grow 1s var(--ease-back) var(--d, 0s) backwards; }
-.main.is-entered .bouquet .bq-petal, .letter.is-writing .bq-petal { animation: bloom 1.4s var(--ease-out) var(--d, 0s) backwards; }
-.main.is-entered .bouquet .bq-dot, .letter.is-writing .bq-dot { animation: grow .7s var(--ease-back) var(--d, 0s) backwards; }
-@keyframes drawStem { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes grow { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
-@keyframes bloom {
-  0% { opacity: 0; transform: scale(.12) rotate(-42deg); }
-  40% { opacity: 1; }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
-}
 
 /* ---------- together (flip clock) ---------- */
 .together { padding-top: clamp(90px, 12vw, 150px); }
@@ -1486,8 +1578,6 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   background: rgba(255, 255, 255, .62);
   border: 1px solid rgba(255, 255, 255, .95);
   box-shadow: 0 24px 50px -30px rgba(109, 26, 60, .5);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 .next-month.is-today { background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(255, 220, 232, .85)); }
 .next-label {
@@ -1563,6 +1653,7 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   border-radius: inherit;
   transform-origin: 50% 0;
   transform: scaleY(var(--fill));
+  will-change: transform;              /* (on its own, or the whole chapter would be painted again while it grows) */
   background: linear-gradient(180deg, #ffc2d1, #e0577f 55%, #b8325e);
   box-shadow: 0 0 12px rgba(224, 87, 127, .6);
 }
@@ -1572,6 +1663,7 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   left: 50%;
   top: 0;
   translate: 0 calc(var(--fpx, 0) * 1px);
+  will-change: transform;
   width: 12px;
   height: 12px;
   margin: -6px 0 0 -6px;
@@ -1594,10 +1686,20 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 2px rgba(184, 50, 94, .18);
-  transition: box-shadow .5s ease, transform .5s var(--ease-back);
+  transition: transform .5s var(--ease-back);
 }
-.tl-dot svg { width: 15px; height: 15px; fill: rgba(184, 50, 94, .28); transition: fill .4s; }
-.tl-item.is-lit .tl-dot { transform: scale(1.12); box-shadow: 0 0 0 2px #e0577f, 0 0 22px 4px rgba(224, 87, 127, .5); }
+.tl-dot::before {                          /* its glow, when she reaches it */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px #e0577f, 0 0 22px 4px rgba(224, 87, 127, .5);
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+.tl-dot svg { position: relative; width: 15px; height: 15px; fill: rgba(184, 50, 94, .28); }
+.tl-item.is-lit .tl-dot { transform: scale(1.12); }
+.tl-item.is-lit .tl-dot::before { opacity: 1; }
 .tl-item.is-lit .tl-dot svg { fill: #e0577f; animation: heartbeat 1.6s ease-in-out infinite; }
 .tl-card {
   overflow: hidden;
@@ -1744,6 +1846,9 @@ html:not(.rm) .letter {
   box-shadow: 0 2px 6px rgba(109, 26, 60, .12);
   clip-path: polygon(0 10%, 3% 0, 97% 0, 100% 12%, 98% 30%, 100% 50%, 98% 70%, 100% 88%, 97% 100%, 3% 100%, 0 90%, 2% 70%, 0 50%, 2% 30%);
 }
+/* (the words lie on their own sheet: when one inks in, the paper below isn't painted again) */
+.letter-ink { position: relative; }
+html:not(.rm) .letter-ink { will-change: transform; }
 .letter-date { margin: 0 0 .9rem; text-align: right; font-size: .88em; color: #8b5a6a; }
 .letter-greeting { margin: 0 0 .7rem; font-size: 1.18em; font-weight: 600; color: var(--wine); }
 .letter-body p { margin: 0 0 1rem; }
@@ -1761,10 +1866,11 @@ html:not(.rm) .letter {
   bottom: clamp(16px, 4vw, 34px);
   width: clamp(60px, 12vw, 84px);
   height: auto;
+  overflow: visible;                   /* (its soft shadow is part of the drawing, see index.html) */
   rotate: 12deg;
-  filter: drop-shadow(0 6px 8px rgba(80, 10, 35, .3));
 }
 html:not(.rm) .letter-seal {
+  will-change: transform, opacity;
   opacity: var(--st);
   scale: calc(2.4 - var(--st) * 1.4);
   rotate: calc(12deg - (1 - var(--st)) * 40deg);
@@ -1778,7 +1884,6 @@ html:not(.rm) .letter-seal {
   aspect-ratio: 1;
   rotate: -18deg;
   pointer-events: none;
-  overflow: visible;
 }
 /* the ink: words go from faint to full as she reads (js marks each word as she reaches it;
    the word then fades in by itself, and goes faint again if she scrolls back up) */
@@ -1816,12 +1921,13 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
 .fly-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
 .fly-title {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: 50%;
+  top: 50%;
   width: min(90vw, 760px);
   text-align: center;
   color: #fff;
   pointer-events: none;
+  will-change: transform;
 }
 .fly-h {
   margin: 0;
@@ -1935,6 +2041,13 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
 .string-row { position: relative; width: 100%; }
 .string-line { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .string-line path { fill: none; stroke: #b48a7a; stroke-width: 1.4; opacity: .7; }
+.bulbs {                                    /* the lights of a string that twinkle together */
+  position: absolute;
+  inset: 0 0 auto;
+  height: 80px;
+  pointer-events: none;
+  animation: twinkle var(--tw) ease-in-out var(--twd) infinite alternate;
+}
 .bulb {
   position: absolute;
   width: 9px;
@@ -1943,7 +2056,6 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   border-radius: 50% 50% 45% 45%;
   background: var(--bc);
   box-shadow: 0 0 6px 2px var(--bc), 0 0 18px 7px var(--bg);
-  animation: twinkle var(--tw) ease-in-out var(--twd) infinite alternate;
 }
 .bulb::before {
   content: "";
@@ -1961,8 +2073,7 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
 .polaroid {
   position: absolute;
   z-index: 1;
-  transform-origin: 50% -8px;
-  rotate: calc(var(--wind) * var(--wk, 1) * 1deg);
+  transform-origin: 50% -8px;               /* (js/chapters.js turns it a little more in the wind of her scrolling) */
   animation: swing var(--dur) ease-in-out var(--delay) infinite alternate;
 }
 .polaroid:hover, .polaroid:focus-within { z-index: 5; }
@@ -2002,20 +2113,20 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   text-align: center;
   cursor: zoom-in;
   box-shadow: 0 16px 28px -12px rgba(74, 21, 56, .42), 0 2px 5px rgba(74, 21, 56, .12);
-  transition: transform .45s var(--ease-back), box-shadow .45s ease;
+  transition: transform .45s var(--ease-back);
 }
 .polaroid-card:hover { transform: scale(1.06) rotate(calc(var(--rot) * -1)); box-shadow: 0 28px 44px -14px rgba(74, 21, 56, .5); }
-.polaroid-photo { display: block; aspect-ratio: 1; overflow: hidden; background: #3b2530; }
-.polaroid-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 35%;
-  filter: sepia(.9) brightness(.22) contrast(.7) blur(3px);
-  transform: scale(1.05);
-  transition: filter 3.2s ease, transform 3.2s ease;
+.polaroid-photo { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: #3b2530; }
+.polaroid-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+.polaroid-photo::after {                    /* the dark it slowly comes out of, like a real instant photo */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #30271f;
+  opacity: .88;
+  transition: opacity 3.2s ease;
 }
-.polaroid.is-developed .polaroid-photo img { filter: none; transform: none; }
+.polaroid.is-developed .polaroid-photo::after { opacity: 0; }
 .polaroid-cap {
   display: flex;
   align-items: center;
@@ -2044,9 +2155,7 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
 .lb-backdrop {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 40%, rgba(74, 21, 56, .84), rgba(20, 6, 16, .95));
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: radial-gradient(circle at 50% 40%, rgba(74, 21, 56, .9), rgba(20, 6, 16, .96));
 }
 .lb-frame {
   position: relative;
@@ -2090,12 +2199,10 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, .25);
-  background: rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .16);
   color: #fff;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  transition: background .3s, transform .3s;
+  transition: transform .3s;
 }
 .lb-btn:hover { background: rgba(255, 255, 255, .25); transform: scale(1.06); }
 .lb-btn svg { width: 22px; height: 22px; }
@@ -2123,16 +2230,17 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
 /* ---------- our songs ---------- */
 .music { overflow: hidden; padding-left: 0; padding-right: 0; }
 .music-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.music-bg i {
+.music-bg canvas {                         /* tiny soft copies of the cover, stretched (js/music.js) */
   position: absolute;
-  inset: -12%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(44px) saturate(1.35);
+  left: -12%;
+  top: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
   opacity: 0;
   transition: opacity 1.4s ease;
 }
-.music-bg i.is-on { opacity: .5; }
+.music-bg canvas.is-on { opacity: .5; }
 .music-bg::after {
   content: "";
   position: absolute;
@@ -2168,6 +2276,7 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   transform: translate(-50%, -50%);
   -webkit-tap-highlight-color: transparent;
 }
+.cf-item.is-far { visibility: hidden; }
 .cf-cover {
   position: relative;
   display: block;
@@ -2175,9 +2284,17 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
   border-radius: 4px;
   background: #fffdf8;
   box-shadow: 0 26px 44px -20px rgba(74, 21, 56, .6), 0 2px 6px rgba(74, 21, 56, .14);
-  transition: box-shadow .5s ease;
 }
-.cf-item.is-center .cf-cover { box-shadow: 0 34px 60px -22px rgba(74, 21, 56, .7), 0 0 0 1px rgba(255, 255, 255, .9), 0 0 50px rgba(255, 150, 190, .35); }
+.cf-cover::before {                        /* the glow of the one in the middle */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .9), 0 0 50px rgba(255, 150, 190, .4);
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+.cf-item.is-center .cf-cover::before { opacity: 1; }
 .cf-img { display: block; aspect-ratio: 1; overflow: hidden; background: #3b2530; }
 .cf-img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; pointer-events: none; }
 .cf-cap {
@@ -2240,9 +2357,8 @@ html:not(.rm) .letter.is-inking .w.is-inked { transition: color .5s ease; }
     conic-gradient(from 20deg, transparent 0deg, rgba(255, 255, 255, .14) 25deg, transparent 55deg, transparent 180deg, rgba(255, 255, 255, .1) 205deg, transparent 235deg),
     repeating-radial-gradient(circle at 50% 50%, #17110f 0, #17110f 1.6px, #2b2125 2.2px, #17110f 3px), #17110f;
   box-shadow: inset 0 0 0 3px #0e0a0b, inset 0 0 0 6px #261c20, 0 12px 24px -8px rgba(0, 0, 0, .55);
-  animation: spin 4s linear infinite;
-  animation-play-state: paused;
 }
+.cf-item.is-spun .cf-disc { animation: spin 4s linear infinite paused; }
 body.is-playing .cf-item.is-playing .cf-disc { animation-play-state: running; }
 .cf-label {
   position: absolute;
@@ -2263,7 +2379,8 @@ body.is-playing .cf-item.is-playing .cf-disc { animation-play-state: running; }
   background: #17110f;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, .5);
 }
-.music-notes { position: absolute; inset: 0; pointer-events: none; }
+.music-notes { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s ease; }
+body.is-playing .music-notes { opacity: 1; }
 .m-note {
   position: absolute;
   bottom: 55%;
@@ -2271,16 +2388,25 @@ body.is-playing .cf-item.is-playing .cf-disc { animation-play-state: running; }
   line-height: 1;
   opacity: 0;
   text-shadow: 0 0 10px rgba(224, 87, 127, .6);
-  animation: noteUp 3.2s ease-out forwards;
+  animation: noteUp var(--all) ease-out var(--dl) infinite;
 }
-@keyframes noteUp {
+@keyframes noteUp {                         /* up during the first half, and then it waits for its next turn */
   0% { opacity: 0; transform: translate(0, 0) scale(.6) rotate(0deg); }
-  15% { opacity: .95; }
-  100% { opacity: 0; transform: translate(var(--dx), -170px) scale(1.15) rotate(var(--r)); }
+  7% { opacity: .95; }
+  50%, 100% { opacity: 0; transform: translate(var(--dx), -170px) scale(1.15) rotate(var(--r)); }
 }
-.cf-dots { display: flex; justify-content: center; gap: 8px; margin-top: 2px; }
-.cf-dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: rgba(184, 50, 94, .22); transition: width .4s var(--ease-out), background .4s; }
-.cf-dots i.is-on { width: 24px; background: var(--rose); }
+.cf-dots { position: relative; display: flex; justify-content: center; gap: 8px; width: max-content; margin: 2px auto 0; padding: 0 9px; }
+.cf-dots i { display: block; width: 7px; height: 7px; border-radius: 4px; background: rgba(184, 50, 94, .22); }
+.cf-dots b {                               /* the long one glides from dot to dot */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 25px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--rose);
+  transition: transform .45s var(--ease-out);
+}
 
 .now {
   position: relative;
@@ -2294,9 +2420,10 @@ body.is-playing .cf-item.is-playing .cf-disc { animation-play-state: running; }
   background: rgba(255, 255, 255, .62);
   border: 1px solid rgba(255, 255, 255, .95);
   box-shadow: 0 30px 60px -34px rgba(109, 26, 60, .5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
 }
+.now-words { display: grid; align-items: center; }       /* as high as the song with the most words */
+.now-words > * { grid-area: 1 / 1; min-width: 0; }
+.now-room { visibility: hidden; }
 .track-title {
   margin: 0;
   font-size: clamp(1.7rem, 5vw, 2.3rem);
@@ -2308,20 +2435,25 @@ body.is-playing .cf-item.is-playing .cf-disc { animation-play-state: running; }
 .track-artist { margin: .2rem 0 0; font-size: 1.06rem; letter-spacing: .05em; color: var(--rose-deep); }
 .track-note { min-height: 1.3em; margin: .6rem 0 0; font-family: var(--f-hand); font-size: 1.4rem; line-height: 1.25; color: var(--ink-soft); }
 .track-lyric { margin: .5rem auto 0; max-width: 34ch; font-size: 1.08rem; font-style: italic; color: var(--wine); opacity: .85; }
-.viz { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 34px; margin: 16px auto 2px; }
-.viz i {
-  display: block;
-  width: 4px;
-  height: calc(var(--h) * 100%);
-  border-radius: 3px;
-  background: linear-gradient(180deg, #ffc2d1, #e0577f);
-  box-shadow: 0 0 8px rgba(224, 87, 127, .45);
+.viz { position: relative; height: 34px; margin: 16px auto 2px; }
+.viz b {                                    /* some of the bars, that dance together */
+  position: absolute;
+  inset: 0;
   opacity: .5;
   transform-origin: 50% 100%;
   transform: scaleY(.16);
   transition: opacity .5s ease;
 }
-body.is-playing .viz i { opacity: .95; animation: vizBar var(--d) ease-in-out var(--dl) infinite alternate; }
+.viz i {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: calc(var(--h) * 100%);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ffc2d1, #e0577f);
+  box-shadow: 0 0 8px rgba(224, 87, 127, .45);
+}
+body.is-playing .viz b { opacity: .95; animation: vizBar var(--d) ease-in-out var(--dl) infinite alternate; }
 @keyframes vizBar { from { transform: scaleY(.14); } to { transform: scaleY(1); } }
 .progress { margin: 14px 0 6px; }
 .seek {
@@ -2402,7 +2534,8 @@ body.is-playing .viz i { opacity: .95; animation: vizBar var(--d) ease-in-out va
   transform: translate3d(0, calc(var(--depth) * 16px), 0) scale(calc(1 - var(--depth) * .055)) rotate(calc(var(--tilt) * var(--depth)));
   transition: transform .6s var(--ease-out), opacity .45s ease;
 }
-.r-card.is-hidden { opacity: 0; pointer-events: none; }
+/* (the cards still waiting under the pile aren't there at all for the phone) */
+.r-card.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: transform .6s var(--ease-out), opacity .45s ease, visibility 0s .45s; }
 .r-card.is-dragging { transition: none; cursor: grabbing; }
 .r-inner {
   position: absolute;
@@ -2672,22 +2805,25 @@ html:not(.rm) .ph-tile {
   opacity: var(--w);
 }
 .finale-title {
+  position: relative;
   margin: 0;
-  padding: 0 .2em;
   font-size: clamp(4rem, 16vw, 8rem);
   line-height: 1.15;
-  background-image: linear-gradient(100deg, #ffd1dc 0%, #ff8fb1 28%, #ffe2a6 50%, #ff8fb1 72%, #ffd1dc 100%);
-  background-size: 200% 100%;
+}
+:is(.finale-title, .closing-title) :is(.wr-in, .gl-in) { padding: 0 .2em; }
+:is(.finale-title, .closing-title) .wr-in {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: shimmer 6s linear infinite;
 }
-html:not(.rm) .finale-title {
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--w) * 130% - 30%), transparent calc(var(--w) * 130%));
-  mask-image: linear-gradient(90deg, #000 calc(var(--w) * 130% - 30%), transparent calc(var(--w) * 130%));
-}
+:is(.finale-title, .closing-title) .gl { animation: glWindow 7s linear infinite; }
+:is(.finale-title, .closing-title) .gl-in { animation: glWords 7s linear infinite; }
+.finale-title .wr-in { background-image: linear-gradient(100deg, #ffd1dc 10%, #ff8fb1 36%, #ffb0c4 50%, #ff8fb1 64%, #ffd1dc 90%); }
+.finale-title .gl-in { color: #ffe9b8; }
+/* it writes itself as she scrolls */
+html:not(.rm) .finale-title .wr { transform: translateX(calc((var(--w) - 1) * 100%)); will-change: transform; }
+html:not(.rm) .finale-title .wr-in { transform: translateX(calc((1 - var(--w)) * 140%)); will-change: transform; }
 .finale-line {
   max-width: 30ch;
   margin: .4rem auto 0;
@@ -2721,19 +2857,15 @@ html:not(.rm) .finale-title {
 }
 .closing { position: relative; margin: clamp(100px, 15vw, 170px) auto 0; padding: 20px 0; }
 .closing-title {
+  position: relative;
   margin: 0;
-  padding: 0 .2em;
   font-size: clamp(3.4rem, 14vw, 6.8rem);
   line-height: 1.15;
-  background-image: linear-gradient(100deg, #ffe2a6 0%, #ff8fb1 30%, #ffd1dc 50%, #ff8fb1 70%, #ffe2a6 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  animation: shimmer 6s linear infinite;
 }
-/* its glow sits behind it as a still picture, so the shimmer doesn't have to redraw a blur */
+.closing-title .wr { -webkit-mask: none; mask: none; }
+.closing-title .wr-in { background-image: linear-gradient(100deg, #ffe2a6 8%, #ff8fb1 36%, #ffa9c2 50%, #ff8fb1 64%, #ffe2a6 92%); }
+.closing-title .gl-in { color: #fff0cf; }
+/* its glow sits behind it as a still picture */
 .closing::before {
   content: "";
   position: absolute;
@@ -2762,24 +2894,18 @@ html:not(.rm) .finale-title {
 /* ==========================================================================
    FLOATING LAYERS
    ========================================================================== */
-.petals {
+/* (100vh, so they keep their size when a phone's address bar comes and goes) */
+.petals, .confetti {
   position: fixed;
-  inset: 0;
+  left: 0;
+  top: 0;
   z-index: 56;
   display: block;
   width: 100%;
-  height: 100%;
+  height: 100vh;
   pointer-events: none;
 }
-.confetti {
-  position: fixed;
-  inset: 0;
-  z-index: 75;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
+.confetti { z-index: 75; }
 
 /* the line of chapters on the side */
 .rail {
@@ -2794,7 +2920,8 @@ html:not(.rm) .finale-title {
   pointer-events: none;
   transition: opacity .8s ease;
 }
-.rail.is-shown { opacity: 1; pointer-events: auto; }
+.rail.is-shown { opacity: 1; }
+.rail.is-shown .rail-dot { pointer-events: auto; }      /* (only the dots catch a tap, not the space between them) */
 .rail-line {
   position: absolute;
   left: 50%;
@@ -2802,13 +2929,14 @@ html:not(.rm) .finale-title {
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  overflow: hidden;
   border-radius: 2px;
   background: rgba(184, 50, 94, .16);
 }
 .rail-fill {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
+  will-change: transform;              /* (it grows with every bit of scrolling: painted once, then only stretched) */
   transform-origin: 50% 0;
   transform: scaleY(0);
   background: linear-gradient(180deg, #ffc2d1, #e0577f);
@@ -2837,7 +2965,7 @@ html:not(.rm) .finale-title {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 1.5px rgba(184, 50, 94, .35);
-  transition: transform .4s var(--ease-back), background .3s, box-shadow .3s;
+  transition: transform .4s var(--ease-back);
 }
 .rail-dot.is-past::before { background: #ffc2d1; box-shadow: 0 0 0 1.5px #e0577f; }
 .rail-dot.is-active::before { background: #e0577f; box-shadow: 0 0 0 3px rgba(224, 87, 127, .3), 0 0 12px rgba(224, 87, 127, .8); transform: scale(1.4); }
@@ -2885,9 +3013,7 @@ html:not(.rm) .finale-title {
   color: var(--rose-deep);
   cursor: pointer;
   box-shadow: 0 8px 20px -10px rgba(109, 26, 60, .6);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition: transform .3s var(--ease-back), background .3s, translate .25s ease-out;
+  transition: transform .3s var(--ease-back), translate .25s ease-out;
 }
 .sfx-toggle:hover { transform: scale(1.08); }
 .sfx-toggle svg { width: 20px; height: 20px; }
@@ -2910,7 +3036,8 @@ html:not(.rm) .finale-title {
   pointer-events: none;
   transition: opacity .6s ease, transform .6s var(--ease-back);
 }
-.mini.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+.mini.is-shown { opacity: 1; transform: none; }
+.mini.is-shown .mini-btn { pointer-events: auto; }      /* (only the record itself: a tap beside it reaches the page behind) */
 .mini-btn {
   position: relative;
   width: 56px;
@@ -2931,9 +3058,8 @@ html:not(.rm) .finale-title {
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, .9);
   background: repeating-radial-gradient(circle, #1b1316 0 1.5px, #2d2327 2px 3px);
-  animation: spin 3.6s linear infinite;
-  animation-play-state: paused;
 }
+.mini.is-shown .mini-disc { animation: spin 3.6s linear infinite; animation-play-state: paused; }
 .mini-cover {
   position: absolute;
   inset: 26%;
@@ -2941,7 +3067,7 @@ html:not(.rm) .finale-title {
   background: #ff8fab center / cover no-repeat;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .35);
 }
-body.is-playing .mini-disc { animation-play-state: running; }
+body.is-playing .mini.is-shown .mini-disc { animation-play-state: running; }
 .mini-btn::after {
   content: "";
   position: absolute;
@@ -2951,7 +3077,7 @@ body.is-playing .mini-disc { animation-play-state: running; }
   opacity: 0;
   pointer-events: none;
 }
-body.is-playing .mini-btn::after { animation: ring 2.2s ease-out infinite; }
+body.is-playing .mini.is-shown .mini-btn::after { animation: ring 2.2s ease-out infinite; }
 @keyframes ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.55); } }
 .mini-btn svg { position: relative; z-index: 1; width: 18px; height: 18px; fill: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .8)); }
 .mini.is-nudge .mini-btn { animation: nudge 1.4s ease-in-out infinite; }
@@ -2994,20 +3120,12 @@ body.is-playing .mini-btn::after { animation: ring 2.2s ease-out infinite; }
   transition: opacity .3s ease;
 }
 .cursor.is-on { opacity: 1; }
-.cursor svg { display: block; width: 100%; height: 100%; fill: rgba(224, 87, 127, .85); filter: drop-shadow(0 2px 5px rgba(224, 87, 127, .55)); transition: fill .3s; }
+.cursor svg { display: block; width: 100%; height: 100%; fill: rgba(224, 87, 127, .85); filter: drop-shadow(0 2px 5px rgba(224, 87, 127, .55)); }
 .cursor.is-hot svg { fill: rgba(255, 120, 160, .7); }
 .cursor.is-down svg { fill: #b8325e; }
 
 .fx { position: fixed; inset: 0; z-index: 85; overflow: hidden; pointer-events: none; }
-.fx-heart, .fx-emoji, .fx-spark { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; }
-.fx-heart svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-.fx-emoji { line-height: 1; }
-.fx-spark {
-  width: 10px;
-  height: 10px;
-  background: var(--c);
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-}
+.fx-emoji { position: absolute; line-height: 1; will-change: transform, opacity; }
 
 .toast {
   position: fixed;
@@ -3035,40 +3153,30 @@ body.is-playing .mini-btn::after { animation: ring 2.2s ease-out infinite; }
 /* ---------- parts she can't see right now rest (js/chapters.js adds .is-offscreen) ---------- */
 /* Every endless animation costs the phone a little work on every frame, even far off screen,
    so the little loops in a part she isn't looking at stop, and start again (unseen) just
-   before she scrolls back to them. The shimmering titles only pause, so they keep their place. */
+   before she scrolls back to them. */
 .is-offscreen :is(.blob, .bouquet, .hang-sway, .hero-heart svg, .scroll-cue i, .next-heart, .tl-dot svg, .vb-wave i,
-  .fly-hint, .bulb, .polaroid, .cf-disc, .viz i, .r-front-heart, .cake-glow, .flame, .photo-heart),
-.is-offscreen .btn-yes::after, .is-offscreen .btn-kiss::after {
+  .fly-hint, .bulbs, .polaroid, .cf-disc, .viz b, .m-note, .r-front-heart, .cake-glow, .flame, .photo-heart, .gl, .gl-in),
+.is-offscreen .btn-kiss::after {
   animation: none !important;
 }
-.is-offscreen :is(.ht-happy, .finale-title, .closing-title) { animation-play-state: paused !important; }
-
-/* ---------- phones and tablets: the same moves, without the blur ---------- */
-/* Animating a blur over a whole screen is the heaviest thing a phone's graphics chip can be
-   asked to do, so on touch screens everything fades, rises and zooms exactly the same way,
-   just without blurring while it moves. */
-@media (hover: none) and (pointer: coarse) {
-  .scene.is-leaving, .lock-card.is-away { filter: none; }
-  @keyframes cardIn { from { opacity: 0; transform: translateY(30px) scale(.96); } }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
-  @keyframes riseIn { from { opacity: 0; transform: translateY(26px); } }
-  @keyframes irisZoom { from { transform: scale(.72); } }
-}
+.is-offscreen .btn-yes::after { animation-play-state: paused; }    /* (see .has-key .btn-yes::after) */
 
 /* ---------- gentle mode for people who prefer less motion ---------- */
 html.rm .envelope, html.rm .env-shadow, html.rm .bouquet, html.rm .blob, html.rm .polaroid, html.rm .lock-icon,
-html.rm .hero-heart svg, html.rm .scroll-cue i, html.rm .btn-yes::after, html.rm .bulb, html.rm .pl-hang, html.rm .env-lock::before,
+html.rm .hero-heart svg, html.rm .scroll-cue i, html.rm .bulbs, html.rm .pl-hang, html.rm .env-lock::before,
 html.rm .key-float, html.rm .key-drop::before, html.rm .hang-item, html.rm .hang-sway,
 html.rm .btn-kiss::after, html.rm .photo-heart.is-beating, html.rm .fly-hint, html.rm .cake-glow, html.rm .r-front-heart {
   animation: none !important;
 }
+html.rm .btn-yes::after { display: none; }
 html.rm .ht-month .ch { transform: none; }
 html.rm .ht-month .ch-i, html.rm .uf-month .ch-i { opacity: 1; animation: none !important; }
-html.rm .ht-happy { -webkit-mask: none; mask: none; animation: none !important; }
+html.rm :is(.wr, .wr-in) { transform: none !important; animation: none !important; }
 html.rm .hero-content { translate: none; opacity: 1; }
 html.rm .bouquet { translate: none; rotate: none; }
 html.rm .hang { translate: none; }
 html.rm .polaroid { rotate: none; }
 @media (prefers-reduced-motion: reduce) {
-  .lock-card, .envelope, .env-shadow, .lock-icon, .pl-hang, .btn-yes::after { animation: none !important; }
+  .lock-card, .envelope, .env-shadow, .lock-icon, .pl-hang { animation: none !important; }
+  .btn-yes::after { display: none; }
 }
