@@ -381,7 +381,7 @@
       hint: `The photos that fly together into a big heart at the very end. They only show here, each one once. The heart has ${HEART_SPOTS} spots, and the spots without a photo stay pink.`,
       fields: [{ type: 'photos', path: 'heartPhotos', spots: HEART_SPOTS, over: `only ${HEART_SPOTS} fit in the heart` }] },
     { id: 'songs', icon: '🎶', title: 'Songs', open: true,
-      hint: 'The songs you choose for the envelope play in full, one after the other. In "The Soundtrack of Us", each song plays only the piece you choose, 30 seconds at most. mp3 or m4a, 25 MB at most each.',
+      hint: 'The songs you choose for the envelope play in full, one after the other. In "The Soundtrack of Us", a tap on a cover plays only the piece you choose, 30 seconds at most, and the envelope song waits until she scrolls away. mp3 or m4a, 25 MB at most each.',
       fields: [{ type: 'songs' }, { type: 'text', path: 'music.subtitle', label: 'Line under the music title' }] },
     { id: 'names', icon: '💕', title: 'Names & your date', short: 'Names',
       fields: [
@@ -939,7 +939,7 @@
       });
     }
     const addBox = btn('+ Add the music box', 'btn btn-soft', () => {
-      data.songs.push({ title: 'A Little Lullaby', artist: 'music box ♡', src: 'musicbox', cover: '', note: 'a tiny melody, just for you', lyric: '' });
+      data.songs.push({ title: 'A Little Lullaby', artist: 'music box ♡', src: 'musicbox', cover: '' });
       changed();
       draw();
     });
@@ -972,9 +972,7 @@
           <label class="field"><span class="f-label">Title</span><input class="f-input" data-k="title"></label>
           <label class="field"><span class="f-label">Artist</span><input class="f-input" data-k="artist"></label>
         </div>
-        <div class="song-file ${ok ? 'is-ok' : 'is-missing'}"><span class="song-file-txt">${fileTxt}</span></div>
-        <label class="field"><span class="f-label">A note for her</span><input class="f-input" data-k="note"></label>
-        <label class="field"><span class="f-label">A line from the song (optional)</span><input class="f-input" data-k="lyric"></label>`;
+        <div class="song-file ${ok ? 'is-ok' : 'is-missing'}"><span class="song-file-txt">${fileTxt}</span></div>`;
       $$('[data-k]', c).forEach(inp => {
         const k = inp.dataset.k;
         inp.value = s[k] || '';
@@ -1109,7 +1107,7 @@
               if (wasBox) s.artist = '';
             }
           } else {
-            data.songs.push({ title: baseName(f.name) || 'Our song', artist: '', src: r.url, cover: '', note: '', lyric: '' });
+            data.songs.push({ title: baseName(f.name) || 'Our song', artist: '', src: r.url, cover: '' });
           }
           changed();
           toast('Song added ♡ Remember to Save.', 'ok');

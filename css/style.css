@@ -1797,9 +1797,9 @@ html:not(.rm) :is(.is-settled, .is-waiting) .split .wd-i { transform: none; }
 .voice-btn.is-playing .vb-wave i:nth-child(5) { animation-delay: -.4s; animation-duration: .85s; }
 
 .ico-pause { display: none; }
-body.is-playing .ctrl--play .ico-play, body.is-playing .mini-btn .ico-play,
+body.is-playing .mini-btn .ico-play,
 .voice-btn.is-playing .ico-play { display: none; }
-body.is-playing .ctrl--play .ico-pause, body.is-playing .mini-btn .ico-pause,
+body.is-playing .mini-btn .ico-pause,
 .voice-btn.is-playing .ico-pause { display: block; }
 
 .letter {
@@ -2407,109 +2407,6 @@ body.is-playing .music-notes { opacity: 1; }
   background: var(--rose);
   transition: transform .45s var(--ease-out);
 }
-
-.now {
-  position: relative;
-  z-index: 1;
-  width: calc(100% - 40px);
-  max-width: 520px;
-  margin: 28px auto 0;
-  padding: 24px clamp(18px, 4vw, 30px) 22px;
-  text-align: center;
-  border-radius: 30px;
-  background: rgba(255, 255, 255, .62);
-  border: 1px solid rgba(255, 255, 255, .95);
-  box-shadow: 0 30px 60px -34px rgba(109, 26, 60, .5);
-}
-.now-words { display: grid; align-items: center; }       /* as high as the song with the most words */
-.now-words > * { grid-area: 1 / 1; min-width: 0; }
-.now-room { visibility: hidden; }
-.track-title {
-  margin: 0;
-  font-size: clamp(1.7rem, 5vw, 2.3rem);
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--wine);
-  overflow-wrap: anywhere;
-}
-.track-artist { margin: .2rem 0 0; font-size: 1.06rem; letter-spacing: .05em; color: var(--rose-deep); }
-.track-note { min-height: 1.3em; margin: .6rem 0 0; font-family: var(--f-hand); font-size: 1.4rem; line-height: 1.25; color: var(--ink-soft); }
-.track-lyric { margin: .5rem auto 0; max-width: 34ch; font-size: 1.08rem; font-style: italic; color: var(--wine); opacity: .85; }
-.viz { position: relative; height: 34px; margin: 16px auto 2px; }
-.viz b {                                    /* some of the bars, that dance together */
-  position: absolute;
-  inset: 0;
-  opacity: .5;
-  transform-origin: 50% 100%;
-  transform: scaleY(.16);
-  transition: opacity .5s ease;
-}
-.viz i {
-  position: absolute;
-  bottom: 0;
-  width: 4px;
-  height: calc(var(--h) * 100%);
-  border-radius: 3px;
-  background: linear-gradient(180deg, #ffc2d1, #e0577f);
-  box-shadow: 0 0 8px rgba(224, 87, 127, .45);
-}
-body.is-playing .viz b { opacity: .95; animation: vizBar var(--d) ease-in-out var(--dl) infinite alternate; }
-@keyframes vizBar { from { transform: scaleY(.14); } to { transform: scaleY(1); } }
-.progress { margin: 14px 0 6px; }
-.seek {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 6px;
-  margin: 8px 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--rose) var(--p, 0%), rgba(184, 50, 94, .16) var(--p, 0%));
-  cursor: pointer;
-}
-.seek::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  border: 3px solid var(--rose);
-  box-shadow: 0 2px 8px rgba(184, 50, 94, .4);
-}
-.seek::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--rose); }
-.times {
-  display: flex;
-  justify-content: space-between;
-  font-size: .92rem;
-  color: var(--ink-soft);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.controls { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 10px; }
-.ctrl {
-  width: 50px;
-  height: 50px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .9);
-  color: var(--wine);
-  cursor: pointer;
-  box-shadow: 0 8px 18px -10px rgba(109, 26, 60, .55);
-  transition: transform .3s var(--ease-back), translate .25s ease-out;
-}
-.ctrl:hover { transform: scale(1.08); }
-.ctrl:active { transform: scale(.94); }
-.ctrl svg { width: 20px; height: 20px; fill: currentColor; }
-.ctrl--play {
-  width: 70px;
-  height: 70px;
-  color: #fff;
-  background: linear-gradient(135deg, #ff9bb5, #e0577f 55%, #b8325e);
-  box-shadow: 0 14px 30px -10px rgba(184, 50, 94, .7);
-}
-.ctrl--play svg { width: 28px; height: 28px; }
 
 /* ---------- reasons (cards that turn over) ---------- */
 .reasons { overflow: hidden; }
@@ -3155,7 +3052,7 @@ body.is-playing .mini.is-shown .mini-btn::after { animation: ring 2.2s ease-out 
    so the little loops in a part she isn't looking at stop, and start again (unseen) just
    before she scrolls back to them. */
 .is-offscreen :is(.blob, .bouquet, .hang-sway, .hero-heart svg, .scroll-cue i, .next-heart, .tl-dot svg, .vb-wave i,
-  .fly-hint, .bulbs, .polaroid, .cf-disc, .viz b, .m-note, .r-front-heart, .cake-glow, .flame, .photo-heart, .gl, .gl-in),
+  .fly-hint, .bulbs, .polaroid, .cf-disc, .m-note, .r-front-heart, .cake-glow, .flame, .photo-heart, .gl, .gl-in),
 .is-offscreen .btn-kiss::after {
   animation: none !important;
 }

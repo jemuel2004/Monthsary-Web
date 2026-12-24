@@ -6,8 +6,8 @@
 window.Love.later(() => {
   'use strict';
   const L = window.Love;
-  const { CFG, $, $$, rand, pick, clamp, esc, fmtTime, REDUCED, small, herName,
-    placeholderFor, smartImg, resolveImg, thumbOf, cssUrl, toast, sfx, move } = L;
+  const { CFG, $, $$, rand, pick, clamp, esc, REDUCED, herName,
+    placeholderFor, smartImg, resolveImg, thumbOf, cssUrl, toast, sfx } = L;
 
   /* ------------------------------------------------------------------ */
   /*  the floating music button                                          */
@@ -62,15 +62,16 @@ window.Love.later(() => {
   /*  our songs, each with its own cover photo                           */
   /*  · the songs for the envelope (chosen on the admin page: 1, 2, 3…)  */
   /*    play in full, one after the other, and go on while she scrolls   */
-  /*  · here among the covers, each song plays only the piece you chose, */
-  /*    30 seconds at most                                               */
+  /*  · a tap on a cover plays only the piece you chose, 30 seconds at   */
+  /*    most. The envelope song pauses for it, and goes on from that     */
+  /*    same second as soon as she leaves the covers                     */
   /* ------------------------------------------------------------------ */
   const Player = (() => {
-    const audio = $('#audio');
+    const main = $('#audio'), clip = $('#clip');    // for the envelope songs, and for the pieces among the covers
+    let audio = main;                               // the one she hears
     const TRACKS = (CFG.songs || []).filter(s => s && s.src);
     const n = TRACKS.length;
     const status = TRACKS.map(() => 'unknown');
-    const durs = TRACKS.map(() => 0);
     const CUT = 30;
     const cuts = TRACKS.map(t => ({ at: Math.max(0, +t.clipStart || 0), len: clamp(+t.clipLen || CUT, 5, CUT) }));
     const isBox = t => /^(musicbox|built-?in)$/i.test(String(t.src).trim());
@@ -78,20 +79,20 @@ window.Love.later(() => {
     const covers = TRACKS.map(t => String(t.coverThumb || '').trim() || thumbOf(String(t.cover || '').trim()));
     const coverUrl = [];
     const ui = {
-      title: $('#trackTitle'), artist: $('#trackArtist'), note: $('#trackNote'), lyric: $('#trackLyric'),
-      seek: $('#seek'), cur: $('#tCur'), dur: $('#tDur'), viz: $('#viz'), notes: $('#musicNotes'),
-      stage: $('#cfStage'), track: $('#cfTrack'), dots: $('#cfDots'), bg: $$('#musicBg canvas')
+      stage: $('#cfStage'), track: $('#cfTrack'), dots: $('#cfDots'), notes: $('#musicNotes'), bg: $$('#musicBg canvas')
     };
     const VOLUME_OK = (() => {
       try { const a = document.createElement('audio'); a.volume = .5; return Math.abs(a.volume - .5) < .01; } catch (_) { return false; }
     })();
-    let idx = 0, want = false, started = false, seeking = false, token = 0, shownToken = -1, playingNow = false;
+    let idx = 0, want = false, started = false, token = 0, shownToken = -1, playingNow = false;
     let whole = true, priming = false;              // whole = a song for the envelope, all of it
-    let beginAt = 0, kept = -1, keptAt = 0;         // kept = the envelope song that waits (and where)
+    let beginAt = 0, kept = -1;                     // kept = the envelope song (it may be waiting)
+    let held = false;                               // she paused a piece with a tap on its cover
     let doneToken = -1, seeks = 0, noJump = false;
-    let flowVisible = false, nowVisible = false;    // the covers / the player under them are on her screen
+    let flowVisible = false;                        // the covers are on her screen
 
-    const silentNow = () => !!window.MusicBox && window.MusicBox.isSilent(audio.src);
+    const silent = a => !!window.MusicBox && window.MusicBox.isSilent(a.src);
+    const silentNow = () => silent(audio);
 
     // the songs for the envelope, in the order you chose them: opening: 1, 2, 3…
     // (true is from before there was an order, and counts as 1)
@@ -118,7 +119,6 @@ window.Love.later(() => {
       const from = noJump ? 0 : Math.min(c.at, Math.max(0, d - c.len));
       return [from, Math.min(d, from + c.len)];
     }
-    const lengthNow = d => { const [a, b] = span(d); return b - a; };
 
     /* ---------- the coverflow ---------- */
     let items = [], cur = 0, target = 0, raf = 0, w = 240, bgW = 0, bgH = 0, dotK = -1, bounceT = 0;
@@ -157,17 +157,6 @@ window.Love.later(() => {
         else setUrl(ph);
       });
       ui.dots.innerHTML = TRACKS.map(() => '<i></i>').join('') + '<b></b>';
-      // unseen copies of every song's words keep enough room for the longest ones: so nothing
-      // under them moves when the song changes
-      const words = ui.title.parentNode.parentNode;
-      TRACKS.forEach(t => {
-        const d = document.createElement('div'), ly = String(t.lyric || '').trim();
-        d.className = 'now-room';
-        d.setAttribute('aria-hidden', 'true');
-        d.innerHTML = `<p class="track-title">${esc(t.title || 'Untitled')}</p><p class="track-artist">${esc(t.artist || '')}</p>` +
-          `<p class="track-note">${esc(t.note || '')}</p>${ly ? `<p class="track-lyric">“${esc(ly)}”</p>` : ''}`;
-        words.appendChild(d);
-      });
       measure();
       place();
     }
@@ -262,7 +251,8 @@ window.Love.later(() => {
     const follow = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (dragging) place(); }); };
     function goTo(k) { glide(clamp(k, 0, n - 1)); }
 
-    function choose(k) {
+    // tap = she tapped that cover (otherwise she swiped to it)
+    function choose(k, tap) {
       k = clamp(k, 0, n - 1);
       clearTimeout(bounceT);
       if (status[k] === 'missing') {
@@ -272,12 +262,12 @@ window.Love.later(() => {
         return;
       }
       goTo(k);
-      if (k === idx && started && !silentNow()) {          // the same song: it just goes on
+      if (k === idx && started && !silentNow() && !(tap && whole)) {          // the same song: it just goes on
         if (audio.paused) { want = true; go(); }
         return;
       }
       started = true;
-      load(k, true, playable() < 2);
+      load(k, true);
     }
 
     function again() { stop(); cur = target; measure(); place(); }           // the screen has a new size
@@ -327,8 +317,8 @@ window.Love.later(() => {
         const it = e.target.closest('.cf-item');
         if (!it) return;
         const i = +it.dataset.i;
-        if (i === idx && started && status[i] !== 'missing') toggle();
-        else choose(i);
+        if (i === idx && started && !whole && status[i] !== 'missing') toggle(true);     // its piece: pause, or go on
+        else choose(i, true);
       });
       st.addEventListener('keydown', e => {
         if (e.key === 'ArrowRight') { e.preventDefault(); choose(Math.round(target) + 1); }
@@ -402,29 +392,14 @@ window.Love.later(() => {
       items.forEach((it, i) => it.classList.toggle('is-missing', status[i] === 'missing'));
     }
 
-    function showInfo() {
+    function showSong() {
       const t = TRACKS[idx];
-      ui.title.textContent = t.title || 'Untitled';
-      ui.artist.textContent = t.artist || '';
-      ui.note.textContent = t.note || '';
-      const ly = String(t.lyric || '').trim();
-      ui.lyric.hidden = !ly;
-      ui.lyric.textContent = ly ? `“${ly}”` : '';
-      ui.seek.value = 0;
-      ui.seek.style.setProperty('--p', '0%');
-      ui.cur.textContent = '0:00';
-      ui.dur.textContent = durs[idx] ? fmtTime(lengthNow(durs[idx])) : '0:00';
       items.forEach((it, i) => {
         it.classList.toggle('is-current', i === idx);
         it.classList.toggle('is-playing', playingNow && i === idx);
       });
       paintCover();
       render();
-      if (!REDUCED && nowVisible) {
-        [ui.title, ui.artist, ui.note].forEach((el, k) => move(el,
-          [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 600, delay: k * 70, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
-      }
       if ('mediaSession' in navigator && window.MediaMetadata) {
         try {
           const meta = { title: t.title || 'Our song', artist: t.artist || '', album: `for ${herName} ♡` };
@@ -440,7 +415,6 @@ window.Love.later(() => {
       document.body.classList.toggle('is-playing', on);
       items.forEach((it, i) => it.classList.toggle('is-playing', on && i === idx));
       if (on) items[idx].classList.add('is-spun');              // (only a record that has played needs to be able to turn)
-      $('#btnPlay').setAttribute('aria-label', on ? 'Pause' : 'Play');
       $('#miniBtn').setAttribute('aria-label', on ? 'Pause music' : 'Play music');
       if (on) Mini.nudge(false);
       if ('mediaSession' in navigator) {
@@ -450,12 +424,13 @@ window.Love.later(() => {
     }
 
     function go() {
-      if (ducked && !VOLUME_OK) return;          // your voice is talking; the song waits
-      const p = audio.play();
+      if (ducked && !VOLUME_OK) { pausedByDuck = true; return; }          // your voice is talking; the song waits
+      const a = audio, p = a.play();
       if (p && p.catch) {
         p.catch(err => {
-          if (err && err.name === 'NotAllowedError') {
+          if (a === audio && err && err.name === 'NotAllowedError') {
             want = false;
+            keepListening(false);
             setPlaying(false);
             Mini.nudge(true);
           }
@@ -466,27 +441,47 @@ window.Love.later(() => {
     const playable = () => status.filter(s => s !== 'missing').length;
     function moveTo(t) { try { audio.currentTime = t; } catch (_) { /* not loaded yet: see loadedmetadata */ } }
     function setSrc(url) {
-      // the same song again (its piece, or all of it): no need to load it twice
-      if (audio.getAttribute('src') === url && !audio.error) { if (audio.readyState > 0) moveTo(whole ? beginAt : span()[0]); }
-      else audio.src = url;
+      // the same song again: no need to load it twice (and if it's at the right place already, it just goes on)
+      if (audio.getAttribute('src') === url && !audio.error) {
+        const to = whole ? beginAt : span()[0];
+        if (audio.readyState > 0 && Math.abs(audio.currentTime - to) > .05) moveTo(to);
+      } else audio.src = url;
     }
 
-    // full = all of the song (from "at"), otherwise only its piece
+    // the song that has to wait gets quiet quickly, and then it waits right there
+    let restT = 0;
+    function rest(a) {
+      clearInterval(restT);
+      if (!VOLUME_OK || a.paused) { a.pause(); return; }
+      const from = a.volume, t0 = performance.now();
+      restT = setInterval(() => {
+        const k = 1 - (performance.now() - t0) / 300;
+        if (a !== audio && k > 0) { a.volume = from * k; return; }
+        clearInterval(restT);
+        if (a !== audio) a.pause();                      // (otherwise it's the one she hears again already)
+      }, 30);
+    }
+
+    // full = all of the song (from "at") for the envelope, otherwise only its piece
     function load(i, play, full = false, at = 0) {
       if (!n) return;
-      if (whole && started && !silentNow()) { kept = idx; keptAt = audio.currentTime || 0; }     // the envelope song waits right there
+      const player = full ? main : clip;
+      if (player !== audio) { rest(audio); audio = player; }
       idx = ((i % n) + n) % n;
+      if (full) kept = idx;
       const t = TRACKS[idx];
       const my = ++token;
       want = play;
+      held = false;
       whole = full;
       beginAt = full ? at : 0;
       seeks = 0;
       noJump = false;
       audio.loop = full && following(idx) === idx;       // the only one plays again and again
-      soften(full ? (at > 1 ? 1600 : 0) : 700);
+      soften(full ? (at > 1 ? 900 : 0) : 500);
+      if (play) keepListening(true);
       goTo(idx);
-      showInfo();
+      showSong();
       if (isBox(t)) {
         const ready = window.MusicBox && window.MusicBox.readyUrl();
         if (ready) {
@@ -529,7 +524,7 @@ window.Love.later(() => {
       const playing = auto || want || !audio.paused;
       for (let k = 1; k <= n; k++) {
         const j = (((idx + dir * k) % n) + n) % n;
-        if (status[j] !== 'missing') { load(j, playing, playable() < 2); return; }
+        if (status[j] !== 'missing') { load(j, playing, whole && playable() < 2); return; }
       }
     }
 
@@ -541,14 +536,17 @@ window.Love.later(() => {
       else step(dir);
     }
 
-    // a piece has ended: the next song's piece while she's here with the covers, and anywhere
-    // else the envelope song comes back, from where it stopped
+    // the envelope song goes on, right from where it paused
+    function home(play) {
+      const ok = kept >= 0 && status[kept] !== 'missing' && !main.ended;
+      load(ok ? kept : following(kept), play, true, ok && !silent(main) ? main.currentTime : 0);
+    }
+    // a piece has ended: the next song's piece while she's here with the covers
     function pieceDone() {
       if (doneToken === token) return;
       doneToken = token;
-      if (flowVisible && playable() > 1) { step(1, true); return; }
-      const back = kept >= 0 && status[kept] !== 'missing';
-      load(back ? kept : opening(), true, true, back ? keptAt : 0);
+      if (flowVisible && playable() > 1) step(1, true);
+      else home(true);
     }
 
     // the next of the envelope's songs gets ready while this one plays its last seconds,
@@ -572,17 +570,6 @@ window.Love.later(() => {
       ahead = null;
     }
 
-    function progress() {
-      if (seeking || priming || !nowVisible || silentNow()) return;
-      const [from, to] = span();
-      const len = to - from, at = Math.max(0, audio.currentTime - from);
-      const p = len > 0 ? Math.min(1, at / len) : 0;
-      ui.seek.value = Math.round(p * 1000);
-      ui.seek.style.setProperty('--p', (p * 100).toFixed(2) + '%');
-      ui.cur.textContent = fmtTime(len > 0 ? Math.min(at, len) : at);
-      if (len > 0) ui.dur.textContent = fmtTime(len);
-    }
-
     // her "Yes" is the tap that lets phones play music: the first envelope song gets ready
     // then, without a sound, and waits at its beginning until the padlock opens
     function prime() {
@@ -593,6 +580,10 @@ window.Love.later(() => {
       if (!audio.getAttribute('src') && window.MusicBox) audio.src = window.MusicBox.silentUrl();
       const p = audio.play();
       if (p && p.then) p.then(() => { if (priming) { audio.pause(); if (!silentNow()) moveTo(0); } }, () => { /* start() tries again */ });
+      if (!window.MusicBox) return;               // the covers' player needs that same tap (a moment of silence)
+      clip.src = window.MusicBox.silentUrl();
+      const q = clip.play();
+      if (q && q.catch) q.catch(() => { /* then her tap on a cover does it */ });
     }
     function start() {
       if (started || !n) return;
@@ -607,16 +598,19 @@ window.Love.later(() => {
       go();
     }
 
-    function toggle() {
+    // cover = with a tap on its cover: then only that piece stops, and the envelope song still
+    // goes on when she leaves. With the music button everything is quiet until she wants it back.
+    function toggle(cover) {
       if (!n) return;
       if (!started) { start(); return; }
       if (audio.paused) {
         want = true;
-        pausedByDuck = false;
+        held = pausedByDuck = false;
         if (!audio.getAttribute('src') || silentNow()) load(idx, true, whole, beginAt);
         else go();
       } else {
         want = false;
+        held = !!cover;
         audio.pause();
       }
     }
@@ -634,9 +628,12 @@ window.Love.later(() => {
       loud();
     }
     function listen() {
-      if (audio.paused || priming || seeking || silentNow()) return;
+      if (audio.paused || priming || silentNow()) return;
       const now = performance.now();
-      if (!roseAt) roseAt = now;
+      if (!roseAt) {
+        if (audio.readyState < 3) return;                                    // (still loading)
+        roseAt = now;
+      }
       let k = rise ? clamp((now - roseAt) / rise, 0, 1) : 1;
       if (!whole) {
         const [from, to] = span();
@@ -680,8 +677,9 @@ window.Love.later(() => {
       }
     }
 
-    /* ---------- audio events ---------- */
-    audio.addEventListener('play', () => {
+    /* ---------- what the two players tell (only the one she hears counts) ---------- */
+    const when = (what, f) => [main, clip].forEach(a => a.addEventListener(what, () => { if (a === audio) f(); }));
+    when('play', () => {
       if (priming) return;
       setPlaying(true);
       if (!silentNow() && shownToken !== token) {
@@ -690,61 +688,38 @@ window.Love.later(() => {
         Mini.label(`${t.title || 'Our song'}${t.artist ? ' · ' + t.artist : ''}`);
       }
     });
-    audio.addEventListener('playing', () => {
+    when('playing', () => {
       if (priming) return;
       if (ahead && ahead.by !== token) letGo();                 // that song plays now
       keepListening(true);
     });
-    audio.addEventListener('pause', () => {
+    when('pause', () => {
+      if (!audio.paused) return;                                // (it goes on already)
       keepListening(false);
       if (audio.ended && want && !priming) return;              // the next song starts right now: nothing stops
       if (!priming && !silentNow()) setPlaying(false);
     });
-    audio.addEventListener('ended', () => {
+    when('ended', () => {
       if (priming || silentNow() || !audio.ended) return;
       if (!whole) { pieceDone(); return; }
       const j = following(idx);                                 // 1 → 2 → 3 → … → 1
       if (j === idx) { moveTo(0); go(); }
       else load(j, true, true);
     });
-    audio.addEventListener('timeupdate', () => {
-      progress();
+    when('timeupdate', () => {
       if (whole && started && !priming) getAhead();
       if (watch) listen();                       // (timers slow down when she looks at another tab)
     });
-    audio.addEventListener('loadedmetadata', () => {
+    when('loadedmetadata', () => {
       if (silentNow()) return;
       status[idx] = 'ok';
-      durs[idx] = audio.duration;
       const from = whole ? beginAt : span()[0];
       if (from > .05) moveTo(from);
       render();
-      progress();
     });
-    audio.addEventListener('error', () => {
+    when('error', () => {
       if (silentNow() || !audio.getAttribute('src')) return;
       gone();
-    });
-
-    /* ---------- controls ---------- */
-    $('#btnPlay').addEventListener('click', toggle);
-    $('#btnNext').addEventListener('click', () => { started = true; step(1); });
-    $('#btnPrev').addEventListener('click', () => {
-      started = true;
-      const from = span()[0];
-      if (audio.currentTime - from > 3) { moveTo(from); return; }
-      step(-1);
-    });
-    ui.seek.addEventListener('input', () => {
-      seeking = true;
-      const p = ui.seek.value / 1000;
-      ui.seek.style.setProperty('--p', (p * 100).toFixed(2) + '%');
-      ui.cur.textContent = fmtTime(p * lengthNow());
-    });
-    ui.seek.addEventListener('change', () => {
-      const [from, to] = span();
-      if (audio.duration && isFinite(audio.duration)) moveTo(Math.min(from + ui.seek.value / 1000 * (to - from), to - .4));
-      seeking = false;
     });
 
     if ('mediaSession' in navigator) {
@@ -756,28 +731,20 @@ window.Love.later(() => {
       } catch (_) { /* fine */ }
     }
 
-    /* ---------- dancing light bars + little notes floating up ---------- */
-    function buildViz() {
-      // The bars dance in a few groups, spread over the whole row: a handful of small
-      // animations instead of one for every bar.
-      const NB = small() ? 18 : 28, GROUPS = 7;
-      ui.viz.style.width = NB * 7 - 3 + 'px';
-      ui.viz.innerHTML = Array.from({ length: GROUPS }, (_, g) =>
-        `<b style="--d:${rand(.45, 1.05).toFixed(2)}s;--dl:${(-rand(0, 1)).toFixed(2)}s">` +
-        Array.from({ length: NB }, (_, i) => {
-          if ((i * 3 + Math.floor(i / GROUPS)) % GROUPS !== g) return '';
-          const mid = 1 - Math.abs(i / (NB - 1) - .5) * 1.15;
-          return `<i style="--h:${(rand(.3, 1) * mid + .18).toFixed(2)};left:${i * 7}px"></i>`;
-        }).join('') + '</b>').join('');
+    /* ---------- she's here with the covers, or she leaves them ---------- */
+    function watchCovers() {
+      const MOST = .35;                          // (with less of them on her screen, she has left)
+      let here = false;
+      new IntersectionObserver(es => {
+        const e = es[es.length - 1], was = here;
+        flowVisible = e.isIntersecting;
+        here = flowVisible && e.intersectionRatio >= MOST;
+        if (!here && (was || !flowVisible) && started && !whole) home(want || held);
+      }, { threshold: [0, MOST] }).observe(ui.stage);
     }
+
+    /* ---------- little notes floating up ---------- */
     function startNotes() {
-      const io = new IntersectionObserver(es => es.forEach(e => {
-        if (e.target === ui.stage) { flowVisible = e.isIntersecting; return; }
-        nowVisible = e.isIntersecting;
-        if (nowVisible) progress();
-      }));
-      io.observe(ui.stage);
-      io.observe($('#player'));
       // little notes float up one after the other, round and round, while a song plays
       if (REDUCED) return;
       const N = 10, EACH = .65;
@@ -793,20 +760,18 @@ window.Love.later(() => {
       stop();
       target = cur = idx;
       place();
-      showInfo();
+      showSong();
     }
 
     // find out which song files really exist
     function preflight() {
       TRACKS.forEach((t, i) => {
-        if (isBox(t)) { status[i] = window.MusicBox ? 'ok' : 'missing'; durs[i] = window.MusicBox ? window.MusicBox.duration : 0; return; }
+        if (isBox(t)) { status[i] = window.MusicBox ? 'ok' : 'missing'; return; }
         const a = new Audio();
         a.preload = 'metadata';
         a.addEventListener('loadedmetadata', () => {
           status[i] = 'ok';
-          durs[i] = a.duration;
           render();
-          if (i === idx && !playingNow) ui.dur.textContent = fmtTime(lengthNow(a.duration));
           a.removeAttribute('src');
           a.load();
         }, { once: true });
@@ -827,9 +792,9 @@ window.Love.later(() => {
       cur = target = idx;
       buildFlow();
       bindFlow();
-      buildViz();
+      watchCovers();
       startNotes();
-      showInfo();
+      showSong();
       preflight();
       if (TRACKS.some(isBox) && window.MusicBox) {
         const warm = () => window.MusicBox.getUrl().catch(() => { /* no web audio here */ });

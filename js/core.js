@@ -18,7 +18,6 @@
   const get = (o, path) => path.split('.').reduce((v, k) => (v == null ? v : v[k]), o);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
-  const fmtTime = s => { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const txt = (path, fallback = '') => { const v = get(CFG, path); return typeof v === 'string' && v.trim() ? v.trim() : fallback; };
   const sfx = (name, o) => { if (window.SFX) window.SFX.play(name, o); };
@@ -270,7 +269,7 @@
   // a few hearts wherever she taps
   document.addEventListener('pointerdown', e => {
     if (state.stage === 'lock') return;
-    if (e.target.closest('.r-card, .seek, .lightbox, .btn-no, .env-key, #btnKiss, .key, .cf-stage, .cake, #btnBlow, .fly-card, .sfx-toggle, .mini, .rail')) return;
+    if (e.target.closest('.r-card, .lightbox, .btn-no, .env-key, #btnKiss, .key, .cf-stage, .cake, #btnBlow, .fly-card, .sfx-toggle, .mini, .rail')) return;
     burst(e.clientX, e.clientY, small() ? 5 : 7, { spread: 46, rise: 70, size: [10, 20] });
   }, { passive: true });
 
@@ -667,7 +666,7 @@
       if (!raf) raf = requestAnimationFrame(frame);
 
       // magnetic buttons
-      const b = e.target.closest ? e.target.closest('.btn:not(.btn-no), .ctrl, .mini-btn, .sfx-toggle, .voice-btn') : null;
+      const b = e.target.closest ? e.target.closest('.btn:not(.btn-no), .mini-btn, .sfx-toggle, .voice-btn') : null;
       if (mag && mag !== b) { mag.style.translate = ''; mag = null; }
       if (b) {
         mag = b;
@@ -682,7 +681,7 @@
 
   /* ------------------------------------------------------------------ */
   window.Love = {
-    CFG, $, $$, rand, pick, sleep, clamp, get, esc, pad, fmtTime, shuffle, txt, sfx, cssUrl,
+    CFG, $, $$, rand, pick, sleep, clamp, get, esc, pad, shuffle, txt, sfx, cssUrl,
     html, DPR, REDUCED, FINE, small, move, pop, herName, yourName, HEART_PATH, HEART_SVG, PINKS, state,
     titleParts, parseDate, fmtDate, START, monthsaries, splitWords, splitChars, bigWords,
     burst, toast, PHOTOS, WALL, HEART, HANG, placeholder, placeholderFor, smartImg, photoImg, resolveImg, thumbOf,

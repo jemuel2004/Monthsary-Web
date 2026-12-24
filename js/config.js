@@ -105,24 +105,24 @@ window.LOVE_CONFIG = {
 
   /* 🎶 Your songs — YOU choose what plays!
         1. Put your .mp3 files inside the "songs" folder.
-        2. Write each song below: title, artist, file name, a photo of you two for its
-           cover, and a little note for her.
+        2. Write each song below: title, artist, file name, and a photo of you two for
+           its cover.
         • Songs for the envelope: write  opening: 1  in the song that plays first when she
           opens it,  opening: 2  in the one that comes next, then 3, and so on. Each one plays
           from the beginning to the end, and after the last one the first plays again.
           (Without any, the first song that has a file plays.)
-        • In "The Soundtrack of Us" each song plays only a piece, 30 seconds at most:
+        • In "The Soundtrack of Us" a tap on a cover plays only a piece of that song (the
+          envelope song pauses for it, and goes on when she scrolls away):
           clipStart = where the piece starts, in seconds (0 = the beginning)
           clipLen   = how long it is, in seconds (30 or less)
           On your admin page you can listen and choose the piece there.
         • To change the order, just move the lines up or down.
         • "musicbox" is a tiny built-in music-box lullaby (no file needed).
-          Delete that line if you only want your own songs.
-        • lyric is optional: a line from the song that reminds you of her. */
+          Delete that line if you only want your own songs. */
   songs: [
-    { title: "Our Song",           artist: "Artist Name", src: "songs/song1.mp3", cover: "photos/1.jpg", note: "the song that always reminds me of you", lyric: "" },
-    { title: "Your Favorite Song", artist: "Artist Name", src: "songs/song2.mp3", cover: "photos/2.jpg", note: "you sang this once and I never forgot", lyric: "" },
-    { title: "A Little Lullaby",   artist: "music box ♡", src: "musicbox",        cover: "photos/3.jpg", note: "a tiny melody, just for you", lyric: "" }
+    { title: "Our Song",           artist: "Artist Name", src: "songs/song1.mp3", cover: "photos/1.jpg" },
+    { title: "Your Favorite Song", artist: "Artist Name", src: "songs/song2.mp3", cover: "photos/2.jpg" },
+    { title: "A Little Lullaby",   artist: "music box ♡", src: "musicbox",        cover: "photos/3.jpg" }
   ],
   music: { subtitle: "songs that sound like you" },
 
