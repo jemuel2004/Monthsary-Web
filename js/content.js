@@ -16,7 +16,7 @@
   function merge(into, from) {
     Object.keys(from || {}).forEach(k => {
       const v = from[k];
-      if (v === undefined || v === null) return;
+      if (v === undefined || v === null || k === '__proto__') return;
       if (isObj(v)) merge(isObj(into[k]) ? into[k] : (into[k] = {}), v);
       else into[k] = v;
     });

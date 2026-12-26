@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#fff4f6">
+  <title>Make your own website ♡</title>
+  <meta name="description" content="A little love website for someone special: add your photos, songs and words.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e0577f' d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<main class="wrap">
+
+  <section class="screen" id="screenLoading">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="muted">Opening your link…</p>
+  </section>
+
+  <!-- a name and two codes: that is all it takes -->
+  <section class="screen card" id="screenForm" hidden>
+    <p class="hello" id="hello" hidden></p>
+    <h1 class="h-script" id="formTitle">Make your own website</h1>
+    <p class="lead" id="lead">A little love website for someone special: a secret code, an envelope with a key, your photos, your songs and a love letter. Start here, and add your photos, songs and words next.</p>
+    <p id="againBox" hidden><code class="new-url" id="againUrl"></code></p>
+    <form id="form" class="form" autocomplete="off">
+      <div id="nameBox">
+        <label class="field"><span class="f-label">Name of your website</span>
+          <input class="f-input" id="name" maxlength="40" placeholder="for example juan and maria" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <code class="new-url" id="url"></code>
+          <span class="new-free" id="free" role="status" aria-live="polite">This will be its link. It can't be changed later.</span></label>
+      </div>
+      <label class="field"><span class="f-label">Your admin code</span>
+        <span class="f-help">4 to 8 numbers, only for you. It opens the page where you set everything up.</span>
+        <input class="f-input code" id="admin" inputmode="numeric" pattern="[0-9]*" maxlength="8"></label>
+      <label class="field"><span class="f-label">The website code</span>
+        <span class="f-help">4 to 8 numbers. It opens the website, so you give this one to your love. Best is something they can guess, like a date that matters to you both (for example 021426 for February 14, 2026).</span>
+        <input class="f-input code" id="client" inputmode="numeric" pattern="[0-9]*" maxlength="8"></label>
+      <p class="form-msg" id="msg" role="alert"></p>
+      <button class="btn btn-primary btn-wide" id="go" type="submit">Make my website ♡</button>
+      <p class="muted small">Your photos, songs and words are kept in the website storage of the friend who sent you this link.</p>
+    </form>
+  </section>
+
+  <section class="screen card" id="screenMade" hidden>
+    <h1 class="h-script">Your website is made ♡</h1>
+    <p>You made it with this link already:</p>
+    <p><code class="new-url" id="madeUrl"></code></p>
+    <p><a class="btn btn-primary btn-wide" id="toAdmin">Set it up</a><a class="btn btn-soft btn-wide" id="toSite">Open the website</a></p>
+    <p class="muted small">Forgot your admin code? Ask the friend who sent you this link. They can let you make new codes with it.</p>
+  </section>
+
+  <section class="screen card" id="screenGone" hidden>
+    <h1 class="h-script">Hmm…</h1>
+    <p id="goneText">This link doesn't work. Check that it's complete, or ask the friend who sent it for a new one.</p>
+    <button class="btn btn-primary" type="button" id="againBtn">Try again</button>
+  </section>
+
+</main>
+
+<script src="/new/new.js"></script>
+</body>
+</html>

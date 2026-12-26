@@ -49,9 +49,9 @@ window.LOVE_CONFIG = {
     subtitle: "the little moments that became us"
   },
   timeline: [
-    { date: "", title: "The first hello", text: "I didn't know it yet, but my whole life was about to change.", photo: "photos/1.jpg" },
+    { date: "", title: "The first hello", text: "I didn't know it yet, but my whole life was about to change." },
     { date: "", title: "Our first date", text: "I was so nervous. You were so beautiful. I still remember every second of it." },
-    { date: "start", title: "The day you said yes", text: "The best yes I have ever heard. The day it all became us.", photo: "photos/2.jpg" },
+    { date: "start", title: "The day you said yes", text: "The best yes I have ever heard. The day it all became us." },
     { date: "today", title: "Happy Monthsary", text: "And this is only the beginning, my love." }
   ],
 

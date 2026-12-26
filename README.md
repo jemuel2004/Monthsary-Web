@@ -1,28 +1,68 @@
 # For You ♡
 
-A little website for her.
+A little website for her. And when a friend wants one too, you only send a link: they get a website of their own, and yours stays exactly as it is.
 
 **What she sees:** the code lock → a glowing heart that opens into the envelope → she says yes, a key falls to her, and she drags it to the padlock (the "No" button never stops running away) → the letter unfolds and says **Happy Monthsary**, with little photos hanging around it → then, as she scrolls: the "together for" clock and the countdown to your next monthsary, your story, the love letter, a 3D walk through your photos, your songs, the reasons cards, a cake to make a wish on, and a heart made of your photos with fireworks at the end. Every scroll effect also plays backwards when she scrolls up.
 
 ## Your admin page
 
-Everything she sees is set on the admin page, at your link followed by `/admin` (for example `monthsary-web.your-name.workers.dev/admin`). You never have to edit the code:
+Everything she sees is set on the admin page, at your link followed by `/admin` (for example `monthsary-web.your-name.workers.dev/admin`). You never have to edit the code.
+
+The parts are in the same order as on the website, so you can go from top to bottom:
+
+| | Part | What you set there |
+|---|---|---|
+| | Names | your names |
+| 1 | The lock screen | its words and the hint |
+| 2 | The envelope | the songs that play when it opens, and its words |
+| 3 | The greeting | "Happy Monthsary" and the photos hanging around it |
+| 4 | Together for… | the day your story began |
+| 5 | Our story | the moments, each with its own photo |
+| 6 | The love letter | the letter, and a recording of your voice reading it |
+| 7 | The 3D photo walk | its photos |
+| 8 | The photo wall | its photos |
+| 9 | Our songs | all your songs, their covers, and which piece of each one plays |
+| 10 | Reasons I love you | one card for each reason |
+| 11 | Make a wish | the cake |
+| 12 | The ending | the photos of the big heart, and the last words |
+| | Sound effects, Codes | for the whole website |
+| | Make another website | the links for your friends |
+
+The small line under each title says what is inside, and what is still missing. A few things to know:
 
 - **Photos**: the little photos hanging around "Happy Monthsary", the 3D photo walk, the photo wall and the heart at the end each have their own photos, so no photo repeats from one place to another. Each moment of your story and each song can have its own photo too. In your story the whole photo shows, and a tap opens it big. Pick them from your phone or laptop: they're made smaller automatically, so they load fast on her phone. Add a caption to each one, and choose which part of the photo stays in view. Put a photo in the wrong place? Use **Move to…** under it. A place with no photos is skipped, and the heart's empty spots stay pink.
 - **Songs**: upload mp3 or m4a files (25 MB at most each), and add a cover photo. Choose the songs that play when the envelope opens, in order: the 1st, the 2nd, the 3rd… Each one plays in full, then the next one starts by itself, and after the last one the 1st plays again. In "The Soundtrack of Us", a tap on a cover plays only a piece of that song, 30 seconds at most: the envelope song pauses for it, and goes on from the same second when she scrolls away. You choose which piece by sliding the pink window over the song.
-- **Words**: your names and your date, the greeting, your story, the love letter (and a recording of your voice reading it), the reasons, the cake, the ending, and the small texts on the lock and the envelope.
-- **Sound effects**, and your **codes**.
+- **Words**: every text can be changed. Each part starts with words that are ready to use.
 
 Press **Save** and her page has the changes the next time she opens it.
 
 ### The two codes
 
-- **Her code** opens the website.
-- **Your admin code** opens the admin page. If you type it on her lock screen, it takes you to the admin page too (when both codes have the same number of digits).
+- **The website code** opens the website. This is the one you give to her.
+- **Your admin code** opens the admin page. If you type it on the lock screen, it takes you to the admin page too (when both codes have the same number of digits).
 
 You choose both codes the first time you open `/admin`. Each code is 4 to 8 digits. They are saved on Cloudflare in scrambled form, never in these files, so they stay secret even though the files are public. Her photos, songs and words are also kept on Cloudflare, and they're only sent to someone who typed her code. After 12 wrong tries, the lock makes that device wait up to 10 minutes before it can try again.
 
-**Forgot a code?** In Cloudflare, open **Storage & databases → Workers KV**, then the storage your Worker uses: it's the one listed next to `LOVE` under **monthsary-web → Bindings**. Find the entry named `auth` and delete it. The next time you open `/admin`, it asks you to make new codes. Her photos, songs and words stay.
+**Forgot a code?** In Cloudflare, open **Storage & databases → Workers KV**, then the storage your Worker uses: it's the one listed next to `LOVE` under **monthsary-web → Bindings**. Find the entry named exactly `auth` (without a friend's website name in front of it) and delete it. The next time you open `/admin`, it asks you to make new codes. Her photos, songs and words stay.
+
+## Making another website
+
+For a friend, or one more for yourself. Yours isn't touched: every website has its own link, its own codes, and its own photos, songs and words.
+
+1. On your admin page, open the **⋯** menu and choose **Make another website**. Write who it's for, press **Make a link**, and send them that link.
+2. They open it and choose a name for their website, an admin code and a website code. The name becomes the link: "Juan & Maria" gets `your-link/juan-and-maria/`.
+3. They get an admin page like yours (`your-link/juan-and-maria/admin`), with words in every part already. They add their photos and songs, change the words they like, and press **Save**.
+
+One link makes one website, so make a new link for each friend. On your admin page, each one has a card where you can:
+
+- **copy** the link again,
+- let them make new codes when **they forgot their code**: send them the same link once more. Their photos, songs and words stay,
+- **cancel** a link nobody used yet, or **delete** a website with everything in it.
+
+Good to know before you send a link:
+
+- Their photos, songs and words are kept in your Cloudflare storage. Your admin page only shows you the name and the size of their website, but the storage is yours, so tell your friend.
+- All websites share the free storage: 1 GB in total, and about 1,000 changes a day (a photo counts as 2, a song as 1, and a Save as 2). A website made from a link can hold up to 150 MB. The admin page says so when something is full.
 
 ## Putting it online (Cloudflare, free)
 
@@ -50,4 +90,5 @@ To set it up again from the start (for example on a new Cloudflare account):
 - Sounds start after her first tap on the page. Browsers don't allow sound before that.
 - If her phone is set to reduce motion, the site uses gentle fades instead of the 3D effects.
 - The fancy fonts load from the internet, so without a connection the page uses plain fonts.
+- If you ever add a folder to this project, don't give it the name of a friend's website. That link would open the folder.
 - Nothing else needs installing. No build step.

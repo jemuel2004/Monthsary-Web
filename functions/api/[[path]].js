@@ -1,67 +1,110 @@
 /* ==========================================================================
    For You ♡ — the little server behind your admin page
-   Runs on Cloudflare, inside the Worker (see worker/index.js). Your photos,
-   songs, words and both codes are kept in Cloudflare KV storage, connected to
-   the Worker as "LOVE".
+   Runs on Cloudflare, inside the Worker (see worker/index.js). Photos, songs,
+   words and codes are kept in Cloudflare KV storage, connected to the Worker
+   as "LOVE". One storage holds every website, each in its own drawer:
+
+     auth, content, public, m:<id>        the first website: yours
+     s:<name>:auth, s:<name>:content, …   a website made from a link
+     n:<name>                             the names that are taken
+     i:<key>                              the links for making a website
+
    (No need to edit this file.)
    ========================================================================== */
 
 const MB = 1024 * 1024;
 const MAX_MEDIA = 25 * MB;        // Cloudflare KV holds up to 25 MB per file
 const MAX_CONTENT = 2 * MB;
+const SITE_MAX = 150 * MB;        // the photos and songs of one website made from a link
+const ALL_MAX = 1024 * MB;        // the free storage, for all websites together
 const WEEK = 7 * 86400;
 const CODE_RE = /^\d{4,8}$/;
 const COOKIE = { client: 'lv_c', admin: 'lv_a' };
 const enc = new TextEncoder();
 
-export async function onRequest({ request, env, params }) {
+// site: '' for the first website, or the name of one made from a link
+export async function onRequest({ request, env, params, site = '' }) {
   const parts = [].concat(params.path || []).map(String);
   try {
-    const res = await route(request, env, parts);
+    const res = await route(request, env, site, parts);
     return request.method === 'HEAD' ? new Response(null, res) : res;
   } catch (err) {
-    return json({ ok: false, error: 'server', message: String((err && err.message) || err) }, 500);
+    const message = String((err && err.message) || err);
+    // the free storage takes 1,000 changes a day, for all websites together
+    if (/limit/i.test(message)) return json({ ok: false, error: 'day', message }, 503);
+    return json({ ok: false, error: 'server', message }, 500);
   }
 }
 
-async function route(req, env, [a, b, c]) {
+async function route(req, env, site, [a, b, c, d]) {
   const m = req.method === 'HEAD' ? 'GET' : req.method;
-  if (a === 'hello' && m === 'GET') return hello(env);
-  if (!env.LOVE) return json({ ok: false, error: 'no-kv' }, 503);
+  const db = env.LOVE ? drawer(env.LOVE, site) : null;
+  if (a === 'hello' && m === 'GET') return hello(db);
+  if (!db) return json({ ok: false, error: 'no-kv' }, 503);
 
-  if (a === 'unlock' && m === 'POST') return unlock(req, env);
-  if (a === 'logout' && m === 'POST') return logout(req);
+  if (a === 'unlock' && m === 'POST') return unlock(req, db);
+  if (a === 'logout' && m === 'POST') return logout(req, db);
   if (a === 'content' && m === 'GET') {
-    if (!(await session(req, env))) return locked();
-    return json({ ok: true, content: await readContent(env) });
+    if (!(await session(req, db))) return locked();
+    return json({ ok: true, content: await readContent(db) });
   }
   if (a === 'media' && b && m === 'GET') {
-    if (!(await session(req, env))) return locked();
-    return media(req, env, b);
+    if (!(await session(req, db))) return locked();
+    return media(req, db, b);
   }
+  if (a === 'new' && b && !site) return newSite(req, env.LOVE, m, b, c);
 
   if (a === 'admin') {
-    if (b === 'setup' && m === 'POST') return setup(req, env);
-    const admin = await session(req, env, 'admin');
-    if (b === 'me' && m === 'GET') return json({ ok: true, admin: !!admin, ready: !!(await getAuth(env, true)) });
+    if (b === 'setup' && m === 'POST') return site ? notFound() : setup(req, db);      // (the others start from a link)
+    const admin = await session(req, db, 'admin');
+    if (b === 'me' && m === 'GET') return json({ ok: true, admin: !!admin, ready: !!(await getAuth(db, true)) });
     if (!admin) return locked();
-    if (b === 'content' && m === 'GET') return json({ ok: true, content: await readContent(env) });
-    if (b === 'content' && m === 'PUT') return saveContent(req, env);
-    if (b === 'media' && !c && m === 'POST') return upload(req, env);
-    if (b === 'media' && !c && m === 'GET') return json({ ok: true, media: await listMedia(env) });
+    if (b === 'content' && m === 'GET') {
+      const saved = await db.get('content');
+      return json({ ok: true, content: saved || firstContent(db), fresh: !saved });
+    }
+    if (b === 'content' && m === 'PUT') return saveContent(req, db);
+    if (b === 'media' && !c && m === 'POST') return upload(req, db);
+    if (b === 'media' && !c && m === 'GET') return json({ ok: true, media: await listMedia(db) });
     if (b === 'media' && c && m === 'DELETE') {
-      if (validId(c)) await env.LOVE.delete('m:' + c);
+      if (validId(c)) await db.delete('m:' + c);
+      space.delete(site);
       return json({ ok: true });
     }
-    if (b === 'codes' && m === 'POST') return changeCodes(req, env);
+    if (b === 'codes' && m === 'POST') return changeCodes(req, db);
+    if (b === 'sites' && !site) return sites(req, env.LOVE, m, c, d);                  // only yours can make more of them
   }
-  return json({ ok: false, error: 'not-found' }, 404);
+  return notFound();
+}
+
+/* ---------- every website has its own drawer in the storage ---------- */
+function drawer(kv, site) {
+  const pre = site ? `s:${site}:` : '';
+  return {
+    site,
+    home: site ? `/${site}/` : '/',
+    get: k => kv.get(pre + k, { type: 'json' }),
+    file: k => kv.getWithMetadata(pre + k, { type: 'arrayBuffer', cacheTtl: 86400 }),
+    put: (k, v, o) => kv.put(pre + k, v, o),
+    delete: k => kv.delete(pre + k),
+    list: async start => (await allKeys(kv, pre + start)).map(k => ({ id: k.name.slice((pre + start).length), ...(k.metadata || {}) }))
+  };
+}
+async function allKeys(kv, prefix) {
+  const out = [];
+  let cursor;
+  do {
+    const r = await kv.list({ prefix, cursor });
+    out.push(...r.keys);
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  return out;
 }
 
 /* ---------- what the lock screen needs before she types ---------- */
-async function hello(env) {
-  if (!env.LOVE) return json({ api: 1, kv: false, ready: false, codeLength: 6, public: null });
-  const [auth, pub] = await Promise.all([getAuth(env, true), env.LOVE.get('public', { type: 'json' })]);
+async function hello(db) {
+  if (!db) return json({ api: 1, kv: false, ready: false, codeLength: 6, public: null });
+  const [auth, pub] = await Promise.all([getAuth(db, true), db.get('public')]);
   return json({ api: 1, kv: true, ready: !!auth, codeLength: auth ? auth.client.len : 6, public: pub || null });
 }
 
@@ -76,11 +119,11 @@ function missed(ip) {
   if (tries.size > 5000) tries.clear();
 }
 
-async function unlock(req, env) {
-  const ip = req.headers.get('CF-Connecting-IP') || 'here';
+async function unlock(req, db) {
+  const ip = (req.headers.get('CF-Connecting-IP') || 'here') + '/' + db.site;       // (each website counts its own)
   if (tooMany(ip)) return json({ ok: false, error: 'slow' }, 429);
   const code = cleanCode((await readJson(req)).code);
-  const auth = await getAuth(env, true);
+  const auth = await getAuth(db, true);
   if (!auth) return json({ ok: false, error: 'setup' }, 409);
   let role = null;
   if (CODE_RE.test(code)) {
@@ -93,30 +136,38 @@ async function unlock(req, env) {
     return json({ ok: false, error: 'wrong' }, 401);
   }
   tries.delete(ip);
-  const content = role === 'client' ? await readContent(env) : undefined;
-  return json({ ok: true, role, content }, 200, [cookie(req, COOKIE[role], await makeToken(auth, role))]);
+  const content = role === 'client' ? await readContent(db) : undefined;
+  return json({ ok: true, role, content }, 200, [cookie(req, db, role, await makeToken(auth, role))]);
 }
 
-async function setup(req, env) {
-  if (await getAuth(env, true)) return json({ ok: false, error: 'already' }, 409);
-  const body = await readJson(req);
+async function setup(req, db) {
+  if (await getAuth(db, true)) return json({ ok: false, error: 'already' }, 409);
+  const { admin, client, bad } = twoCodes(await readJson(req));
+  if (bad) return json({ ok: false, error: bad }, 400);
+  const auth = await newAuth(admin, client);
+  await db.put('auth', JSON.stringify(auth));
+  remember(db, auth);
+  return json({ ok: true }, 200, [cookie(req, db, 'admin', await makeToken(auth, 'admin'))]);
+}
+
+function twoCodes(body) {
   const admin = cleanCode(body.admin), client = cleanCode(body.client);
-  if (!CODE_RE.test(admin) || !CODE_RE.test(client)) return json({ ok: false, error: 'format' }, 400);
-  if (admin === client) return json({ ok: false, error: 'same' }, 400);
-  const auth = {
+  const bad = !CODE_RE.test(admin) || !CODE_RE.test(client) ? 'format' : admin === client ? 'same' : '';
+  return { admin, client, bad };
+}
+// (new codes for a website that has some already: the version goes up, so everyone logs in again)
+async function newAuth(admin, client, old) {
+  return {
     secret: toB64(randomBytes(32)),
     admin: await codeRecord(admin),
     client: await codeRecord(client),
-    av: 1, cv: 1, at: Date.now()
+    av: ((old && old.av) || 0) + 1, cv: ((old && old.cv) || 0) + 1, at: Date.now()
   };
-  await env.LOVE.put('auth', JSON.stringify(auth));
-  remember(auth);
-  return json({ ok: true }, 200, [cookie(req, COOKIE.admin, await makeToken(auth, 'admin'))]);
 }
 
-async function changeCodes(req, env) {
+async function changeCodes(req, db) {
   const body = await readJson(req);
-  const auth = await getAuth(env, true);
+  const auth = await getAuth(db, true);
   if (!(await codeIs(auth.admin, cleanCode(body.current)))) return json({ ok: false, error: 'wrong' }, 401);
   const admin = cleanCode(body.admin), client = cleanCode(body.client);
   if ((admin && !CODE_RE.test(admin)) || (client && !CODE_RE.test(client))) return json({ ok: false, error: 'format' }, 400);
@@ -128,29 +179,33 @@ async function changeCodes(req, env) {
   const next = { ...auth };
   if (admin) { next.admin = await codeRecord(admin); next.av = (auth.av || 1) + 1; }
   if (client) { next.client = await codeRecord(client); next.cv = (auth.cv || 1) + 1; }
-  await env.LOVE.put('auth', JSON.stringify(next));
-  remember(next);
-  return json({ ok: true }, 200, [cookie(req, COOKIE.admin, await makeToken(next, 'admin'))]);
+  await db.put('auth', JSON.stringify(next));
+  remember(db, next);
+  return json({ ok: true }, 200, [cookie(req, db, 'admin', await makeToken(next, 'admin'))]);
 }
 
-function logout(req) {
-  return json({ ok: true }, 200, [cookie(req, COOKIE.client, '', 0), cookie(req, COOKIE.admin, '', 0)]);
+function logout(req, db) {
+  return json({ ok: true }, 200, [cookie(req, db, 'client', '', 0), cookie(req, db, 'admin', '', 0)]);
 }
 
 /* ---------- words ---------- */
-async function readContent(env) {
-  return (await env.LOVE.get('content', { type: 'json' })) || {};
-}
+// Until something is saved, the starting words in js/config.js show. A website made from a link
+// starts clean: without the sample photos and songs there, and without your date.
+const firstContent = db => (!db.site ? {} : {
+  startDate: '', photos: [],
+  songs: [{ title: 'A Little Lullaby', artist: 'music box ♡', src: 'musicbox', cover: '' }]
+});
+const readContent = async db => (await db.get('content')) || firstContent(db);
 
-async function saveContent(req, env) {
+async function saveContent(req, db) {
   const text = await req.text();
   if (text.length > MAX_CONTENT) return json({ ok: false, error: 'too-big' }, 413);
   let content;
-  try { content = JSON.parse(text); } catch (_) { content = null; }
+  try { content = JSON.parse(text, (k, v) => (k === '__proto__' ? undefined : v)); } catch (_) { content = null; }
   if (!content || typeof content !== 'object' || Array.isArray(content)) return json({ ok: false, error: 'bad-json' }, 400);
-  await env.LOVE.put('content', JSON.stringify(content));
-  await env.LOVE.put('public', JSON.stringify(publicPart(content)));
-  const removed = await tidy(env, text);
+  await db.put('content', JSON.stringify(content));
+  await db.put('public', JSON.stringify(publicPart(content)));
+  const removed = await tidy(db, text, (new URL(req.url).searchParams.get('gone') || '').split(','));
   return json({ ok: true, removed });
 }
 
@@ -171,31 +226,48 @@ function publicPart(c) {
 /* ---------- photos, songs and voice notes ---------- */
 const validId = id => /^[a-z0-9]{6,40}$/.test(String(id || ''));
 
-async function upload(req, env) {
+async function upload(req, db) {
   const type = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
-  if (!/^(image|audio)\/[\w.+-]+$/.test(type)) return json({ ok: false, error: 'type' }, 415);
+  // (pictures made of code, like SVG, can carry a script: they stay out)
+  if (!/^(image|audio)\/[\w.+-]+$/.test(type) || /svg|xml|html/.test(type)) return json({ ok: false, error: 'type' }, 415);
   if (+(req.headers.get('Content-Length') || 0) > MAX_MEDIA) return json({ ok: false, error: 'too-big' }, 413);
   const buf = await req.arrayBuffer();
   if (!buf.byteLength) return json({ ok: false, error: 'empty' }, 400);
   if (buf.byteLength > MAX_MEDIA) return json({ ok: false, error: 'too-big' }, 413);
+  if (db.site && !(await fits(db, buf.byteLength))) return json({ ok: false, error: 'full', max: SITE_MAX }, 413);
   let name = '';
   try { name = decodeURIComponent(req.headers.get('X-Name') || '').slice(0, 100); } catch (_) { /* fine */ }
   const id = hex(randomBytes(9));
   const meta = { type, size: buf.byteLength, name, at: Date.now() };
-  await env.LOVE.put('m:' + id, buf, { metadata: meta });
-  return json({ ok: true, id, url: '/api/media/' + id, ...meta });
+  await db.put('m:' + id, buf, { metadata: meta });
+  return json({ ok: true, id, url: db.home + 'api/media/' + id, ...meta });
 }
 
-async function media(req, env, id) {
-  if (!validId(id)) return json({ ok: false, error: 'not-found' }, 404);
-  const { value, metadata } = await env.LOVE.getWithMetadata('m:' + id, { type: 'arrayBuffer', cacheTtl: 86400 });
-  if (!value) return json({ ok: false, error: 'not-found' }, 404);
+// how much a website made from a link holds: counted now and then, and added up in between
+const space = new Map();             // website -> { bytes, at }
+async function fits(db, more) {
+  for (const again of [false, true]) {
+    let s = space.get(db.site);
+    if (again || !s || Date.now() - s.at > 10 * 60e3) {
+      s = { bytes: (await listMedia(db)).reduce((n, f) => n + (f.size || 0), 0), at: Date.now() };
+      space.set(db.site, s);
+    }
+    if (s.bytes + more <= SITE_MAX) { s.bytes += more; return true; }
+  }
+  return false;
+}
+
+async function media(req, db, id) {
+  if (!validId(id)) return notFound();
+  const { value, metadata } = await db.file('m:' + id);
+  if (!value) return notFound();
   const size = value.byteLength;
   const headers = {
     'Content-Type': (metadata && metadata.type) || 'application/octet-stream',
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, max-age=31536000, immutable',
-    'X-Content-Type-Options': 'nosniff'
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox"        // a picture or a song, never a page
   };
   // phones ask for songs in pieces, and iPhones won't play them otherwise
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.get('Range') || '').trim());
@@ -212,49 +284,134 @@ async function media(req, env, id) {
   });
 }
 
-async function listMedia(env) {
-  const out = [];
-  let cursor;
-  do {
-    const r = await env.LOVE.list({ prefix: 'm:', cursor });
-    r.keys.forEach(k => out.push({ id: k.name.slice(2), ...(k.metadata || {}) }));
-    cursor = r.list_complete ? null : r.cursor;
-  } while (cursor);
-  return out;
-}
+const listMedia = db => db.list('m:');
 
-// throw away files that nothing uses any more (but never ones added in the last 15 minutes)
-async function tidy(env, text) {
+// Throw away files that nothing uses any more: the ones this page uploaded and took out again
+// (out), and older ones. Other files from the last 15 minutes stay: they may belong to a page
+// that isn't saved yet.
+async function tidy(db, text, out) {
   const used = new Set();
   text.replace(/\/api\/media\/([a-z0-9]+)/g, (_, id) => used.add(id));
   const old = Date.now() - 15 * 60e3;
-  const gone = (await listMedia(env)).filter(f => !used.has(f.id) && (f.at || 0) < old);
-  await Promise.all(gone.map(f => env.LOVE.delete('m:' + f.id)));
+  let bytes = 0;
+  const gone = (await listMedia(db)).filter(f => {
+    const go = !used.has(f.id) && ((f.at || 0) < old || out.includes(f.id));
+    if (!go) bytes += f.size || 0;
+    return go;
+  });
+  await Promise.all(gone.map(f => db.delete('m:' + f.id)));
+  if (db.site) space.set(db.site, { bytes, at: Date.now() });
   return gone.length;
 }
 
-/* ---------- sessions ---------- */
-let authMemo = null, authAt = 0;
-async function getAuth(env, fresh) {
-  if (fresh || !authMemo || Date.now() - authAt > 30e3) {
-    authMemo = await env.LOVE.get('auth', { type: 'json' });
-    authAt = Date.now();
-  }
-  return authMemo;
-}
-function remember(auth) { authMemo = auth; authAt = Date.now(); }
+/* ---------- more websites: each one starts from a link you send ---------- */
+const KEY_RE = /^[a-z0-9]{10,40}$/;
+// words that can't be the name of a website: they are (or may become) addresses of the site itself
+const KEPT = new Set(('admin api css js new photos songs sounds functions worker index home assets static public img images ' +
+  'image media font fonts file files login logout setup start make help about site sites website websites www mail test').split(' '));
+export const goodName = n => typeof n === 'string' && n.length >= 3 && n.length <= 30 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) && !KEPT.has(n);
+export const siteIsThere = async (env, site) => !!env.LOVE && !!(await getAuth(drawer(env.LOVE, site)));
 
-async function session(req, env, only) {
+const saveLink = (kv, key, link) => kv.put('i:' + key, JSON.stringify(link), { metadata: link });
+const oneLine = (v, most) => Array.from(String(v == null ? '' : v).replace(/\s+/g, ' ').trim()).slice(0, most).join('');
+
+// your side: the links and the websites made from them (only names and sizes, nothing that is inside)
+async function sites(req, kv, m, key, name) {
+  if (!key && m === 'GET') {
+    let own = 0, all = 0;
+    const per = {}, links = [];
+    for (const k of await allKeys(kv, '')) {
+      const size = (k.metadata && k.metadata.size) || 0, at = /^s:([a-z0-9-]+):m:/.exec(k.name);
+      if (k.name.startsWith('i:')) links.push({ key: k.name.slice(2), ...(k.metadata || {}) });
+      else if (k.name.startsWith('m:')) own += size;
+      else if (at) per[at[1]] = (per[at[1]] || 0) + size;
+      all += size;
+    }
+    links.sort((x, y) => (y.at || 0) - (x.at || 0)).forEach(l => { l.bytes = per[l.site] || 0; });
+    return json({ ok: true, links, own, all, max: ALL_MAX, each: SITE_MAX });
+  }
+  if (!key && m === 'POST') {
+    const link = { label: oneLine((await readJson(req)).label, 40), at: Date.now() };
+    const id = Array.from(randomBytes(16), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+    await saveLink(kv, id, link);
+    return json({ ok: true, link: { key: id, ...link, bytes: 0 } });
+  }
+  const link = KEY_RE.test(String(key || '')) ? await kv.get('i:' + key, { type: 'json' }) : null;
+  if (!link) return notFound();
+  if (m === 'POST' && link.site) {              // they forgot their code: the same link makes new ones
+    const next = { ...link, again: true };
+    await saveLink(kv, key, next);
+    return json({ ok: true, link: { key, ...next } });
+  }
+  if (m === 'DELETE') {
+    if (link.site) {                            // a whole website: only together with its name
+      if (name !== link.site) return json({ ok: false, error: 'name', site: link.site }, 400);
+      await kv.delete(`s:${link.site}:auth`);   // it closes first, then it's emptied
+      forget(link.site);
+      const left = await allKeys(kv, `s:${link.site}:`);
+      while (left.length) await Promise.all(left.splice(0, 40).map(k => kv.delete(k.name)));
+      await kv.delete('n:' + link.site);
+    }
+    await kv.delete('i:' + key);
+    return json({ ok: true });
+  }
+  return notFound();
+}
+
+// their side: they open the link, choose a name and two codes, and the website is there
+async function newSite(req, kv, m, key, name) {
+  const link = KEY_RE.test(key) ? await kv.get('i:' + key, { type: 'json' }) : null;
+  if (!link) return json({ ok: false, error: 'gone' }, 404);
+  const open = !link.site || !!link.again;
+  if (m === 'GET' && !name) return json({ ok: true, label: link.label || '', site: link.site || '', open });
+  if (m === 'GET') return json({ ok: true, good: goodName(name), free: goodName(name) && [null, key].includes(await kv.get('n:' + name)) });
+  if (m !== 'POST') return notFound();
+  if (!open) return json({ ok: false, error: 'made', site: link.site }, 409);
+
+  const body = await readJson(req), { admin, client, bad } = twoCodes(body);
+  if (bad) return json({ ok: false, error: bad }, 400);
+  const site = link.site || String(body.name || '').trim().toLowerCase();
+  if (!goodName(site)) return json({ ok: false, error: 'name' }, 400);
+  if (!link.site) {
+    const holder = await kv.get('n:' + site);
+    if (holder ? holder !== key : (await kv.list({ prefix: `s:${site}:`, limit: 1 })).keys.length) return json({ ok: false, error: 'taken' }, 409);
+    await kv.put('n:' + site, key);
+  }
+  const db = drawer(kv, site);
+  const auth = await newAuth(admin, client, link.site ? await getAuth(db, true) : null);
+  await db.put('auth', JSON.stringify(auth));
+  remember(db, auth);
+  await saveLink(kv, key, { label: link.label, at: link.at, site, made: link.made || Date.now() });
+  return json({ ok: true, site }, 200, [cookie(req, db, 'admin', await makeToken(auth, 'admin'))]);
+}
+
+/* ---------- sessions ---------- */
+const known = new Map();             // website -> { auth, at }
+async function getAuth(db, fresh) {
+  const had = known.get(db.site);
+  if (!fresh && had && had.auth && Date.now() - had.at < 30e3) return had.auth;
+  const auth = await db.get('auth');
+  remember(db, auth);
+  return auth;
+}
+function remember(db, auth) {
+  if (known.size > 500) known.clear();
+  known.set(db.site, { auth, at: Date.now() });
+}
+function forget(site) { known.delete(site); space.delete(site); }
+
+async function session(req, db, only) {
   const jar = cookies(req);
-  const roles = (only ? [only] : ['client', 'admin']).filter(r => jar[COOKIE[r]]);
+  const roles = (only ? [only] : ['client', 'admin']).filter(r => jar[cookieName(db, r)]);
   if (!roles.length) return null;
-  let auth = (await getAuth(env)) || (await getAuth(env, true));
+  let auth = await getAuth(db);
   if (!auth) return null;
   for (const role of roles) {
-    let ok = await tokenOk(auth, role, jar[COOKIE[role]]);
+    const token = jar[cookieName(db, role)];
+    let ok = await tokenOk(auth, role, token);
     if (ok === 'stale') {          // the codes just changed somewhere else: look again
-      auth = await getAuth(env, true);
-      ok = await tokenOk(auth, role, jar[COOKIE[role]]);
+      auth = await getAuth(db, true);
+      ok = !!auth && await tokenOk(auth, role, token);
     }
     if (ok === true) return role;
   }
@@ -321,9 +478,11 @@ function cookies(req) {
   return out;
 }
 
-function cookie(req, name, value, maxAge = WEEK) {
+// each website has cookies of its own, and the browser only shows them to that website
+const cookieName = (db, role) => COOKIE[role] + (db.site ? '_' + db.site : '');
+function cookie(req, db, role, value, maxAge = WEEK) {
   const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
-  return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
+  return `${cookieName(db, role)}=${value}; Path=${db.home}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
 }
 
 async function readJson(req) {
@@ -339,3 +498,4 @@ function json(obj, status = 200, setCookies = []) {
 }
 
 const locked = () => json({ ok: false, error: 'locked' }, 401);
+const notFound = () => json({ ok: false, error: 'not-found' }, 404);

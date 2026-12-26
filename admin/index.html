@@ -15,7 +15,7 @@
 <body>
 
 <header class="top" id="top">
-  <div class="brand"><span class="brand-script">Admin</span> <span class="brand-heart">♡</span></div>
+  <div class="brand"><span class="brand-script">Admin</span> <span class="brand-heart">♡</span> <span class="brand-site" id="brandSite" hidden></span></div>
   <div class="top-actions">
     <span class="status" id="status" role="status" aria-live="polite"></span>
     <button class="btn btn-primary" id="saveBtn" type="button" hidden disabled>Save</button>
@@ -23,8 +23,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
     </button>
     <div class="menu" id="menu" hidden>
-      <a href="../" target="_blank" rel="noopener">Open her site ↗</a>
-      <button type="button" id="copyLink">Copy her link</button>
+      <a href="../" target="_blank" rel="noopener">Open the website ↗</a>
+      <button type="button" id="copyLink">Copy the website link</button>
+      <button type="button" id="moreSites" hidden>Make another website</button>
       <button type="button" id="logoutBtn">Log out</button>
     </div>
   </div>
@@ -63,13 +64,13 @@
 
   <section class="screen card" id="screenSetup" hidden>
     <h1 class="h-script">Make your codes</h1>
-    <p>Two codes, 4 to 8 numbers each. <b>Your admin code</b> opens this page. <b>Her code</b> opens her site.</p>
+    <p>Two codes, 4 to 8 numbers each. <b>Your admin code</b> opens this page. <b>The website code</b> opens the website: you give that one to your love.</p>
     <form id="setupForm" class="form" autocomplete="off">
       <label class="field"><span class="f-label">Your admin code</span>
         <input class="f-input code" id="setupAdmin" inputmode="numeric" pattern="[0-9]*" maxlength="8" required></label>
-      <label class="field"><span class="f-label">Her code</span>
+      <label class="field"><span class="f-label">The website code</span>
         <input class="f-input code" id="setupClient" inputmode="numeric" pattern="[0-9]*" maxlength="8" required>
-        <span class="f-help">Something she can guess, like a date that matters to you both (for example 021426 for February 14, 2026).</span></label>
+        <span class="f-help">Something your love can guess, like a date that matters to you both (for example 021426 for February 14, 2026).</span></label>
       <p class="form-msg" id="setupMsg" role="alert"></p>
       <button class="btn btn-primary btn-wide" type="submit">Create my codes ♡</button>
     </form>
@@ -82,21 +83,34 @@
         <input class="f-input code" id="loginCode" inputmode="numeric" pattern="[0-9]*" maxlength="8" required autofocus></label>
       <p class="form-msg" id="loginMsg" role="alert"></p>
       <button class="btn btn-primary btn-wide" type="submit">Open</button>
+      <p class="muted small" id="loginHelp" hidden>Forgot it? Ask the friend who sent you your link. They can let you make new codes with it, and your photos, songs and words stay.</p>
     </form>
   </section>
 
   <section class="screen card" id="screenError" hidden>
     <h1 class="h-script">Hmm…</h1>
     <p id="errorText">Something went wrong.</p>
-    <button class="btn btn-primary" type="button" onclick="location.reload()">Try again</button>
+    <button class="btn btn-primary" type="button" id="againBtn">Try again</button>
   </section>
 
   <div id="editor" hidden>
-    <div class="intro card">
-      <p><b>Change anything below, then press Save.</b> She sees it the next time she opens the site.</p>
-      <p class="muted">To check how it looks, open her site and enter her code.</p>
+    <div class="intro card" id="welcome" hidden>
+      <h1 class="h-script">Your website is ready ♡</h1>
+      <p>It already has words in every part. Now make it yours:</p>
+      <ol class="steps">
+        <li>Go through the parts below, from top to bottom. Add your photos and songs, and change any words you like.</li>
+        <li>Press <b>Save</b>.</li>
+        <li>Open the website, type the website code, and see how it looks. Then send its link to your love.</li>
+      </ol>
     </div>
-    <nav class="chips" id="chips" aria-label="Sections"></nav>
+    <div class="intro card">
+      <p><b>Everything here is in the same order as on the website.</b> Tap a part to open it, change what you like, then press <b>Save</b>. The changes show the next time the website is opened.</p>
+      <div class="links">
+        <div class="link-row"><span class="link-for">The website<small>send this one to your love</small></span><a class="link-url" id="siteLink" target="_blank" rel="noopener"></a><button class="btn btn-soft btn-sm" type="button" data-copy="siteLink">Copy</button></div>
+        <div class="link-row"><span class="link-for">This page<small>only for you, to change things</small></span><a class="link-url" id="pageLink"></a><button class="btn btn-soft btn-sm" type="button" data-copy="pageLink">Copy</button></div>
+      </div>
+    </div>
+    <nav class="chips" id="chips" aria-label="The parts of the website"></nav>
     <div id="sections"></div>
   </div>
 

@@ -1,9 +1,14 @@
-# Cloudflare Pages reads this file. It keeps the site out of search engines
-# and makes sure your admin page is never stored in a browser cache.
+# Cloudflare reads this file. It keeps the site out of search engines, lets only
+# the site's own scripts run, and makes sure the set-up pages are never stored in
+# a browser cache.
 /*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: same-origin
   X-Content-Type-Options: nosniff
+  Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'
 
 /admin/*
+  Cache-Control: no-store
+
+/new/*
   Cache-Control: no-store
