@@ -25,7 +25,7 @@
     <div class="menu" id="menu" hidden>
       <a href="../" target="_blank" rel="noopener">Open the website ↗</a>
       <button type="button" id="copyLink">Copy the website link</button>
-      <button type="button" id="moreSites" hidden>Make another website</button>
+      <a href="/main-admin/" id="mainLink" hidden>Main admin</a>
       <button type="button" id="logoutBtn">Log out</button>
     </div>
   </div>
@@ -83,6 +83,7 @@
         <input class="f-input code" id="loginCode" inputmode="numeric" pattern="[0-9]*" maxlength="8" required autofocus></label>
       <p class="form-msg" id="loginMsg" role="alert"></p>
       <button class="btn btn-primary btn-wide" type="submit">Open</button>
+      <p class="muted small" id="mainHelp" hidden>Are you the main admin? <a href="/main-admin/">Log in with your username and password</a></p>
       <p class="muted small" id="loginHelp" hidden>Forgot it? Ask the friend who sent you your link. They can let you make new codes with it, and your photos, songs and words stay.</p>
     </form>
   </section>

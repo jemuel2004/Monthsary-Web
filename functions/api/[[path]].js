@@ -7,7 +7,10 @@
      auth, content, public, m:<id>        the first website: yours
      s:<name>:auth, s:<name>:content, …   a website made from a link
      n:<name>                             the names that are taken
-     i:<key>                              the links for making a website
+     i:<key>                              the accounts: each one is a link that
+                                          makes one website
+     main                                 the login of the main admin, once you
+                                          chose your own
 
    (No need to edit this file.)
    ========================================================================== */
@@ -19,7 +22,7 @@ const SITE_MAX = 150 * MB;        // the photos and songs of one website made fr
 const ALL_MAX = 1024 * MB;        // the free storage, for all websites together
 const WEEK = 7 * 86400;
 const CODE_RE = /^\d{4,8}$/;
-const COOKIE = { client: 'lv_c', admin: 'lv_a' };
+const COOKIE = { client: 'lv_c', admin: 'lv_a', main: 'lv_m' };
 const enc = new TextEncoder();
 
 // site: '' for the first website, or the name of one made from a link
@@ -53,6 +56,7 @@ async function route(req, env, site, [a, b, c, d]) {
     return media(req, db, b);
   }
   if (a === 'new' && b && !site) return newSite(req, env.LOVE, m, b, c);
+  if (a === 'main' && !site) return mainAdmin(req, db, env.LOVE, m, b, c, d);
 
   if (a === 'admin') {
     if (b === 'setup' && m === 'POST') return site ? notFound() : setup(req, db);      // (the others start from a link)
@@ -72,7 +76,6 @@ async function route(req, env, site, [a, b, c, d]) {
       return json({ ok: true });
     }
     if (b === 'codes' && m === 'POST') return changeCodes(req, db);
-    if (b === 'sites' && !site) return sites(req, env.LOVE, m, c, d);                  // only yours can make more of them
   }
   return notFound();
 }
@@ -111,7 +114,7 @@ async function hello(db) {
 /* ---------- the codes ---------- */
 const tries = new Map();
 const WINDOW = 10 * 60e3, MAX_TRIES = 12;
-const tooMany = ip => { const t = tries.get(ip); return !!t && t.n >= MAX_TRIES && Date.now() - t.at < WINDOW; };
+const tooMany = (ip, most = MAX_TRIES) => { const t = tries.get(ip); return !!t && t.n >= most && Date.now() - t.at < WINDOW; };
 function missed(ip) {
   const t = tries.get(ip);
   if (!t || Date.now() - t.at > WINDOW) tries.set(ip, { n: 1, at: Date.now() });
@@ -304,10 +307,84 @@ async function tidy(db, text, out) {
   return gone.length;
 }
 
-/* ---------- more websites: each one starts from a link you send ---------- */
+/* ---------- the main admin: makes and deletes the accounts, and sees the link of every website ---------- */
+// The first username and password, until you choose your own on the main admin page. Everyone can
+// read this file, so the password is only here in scrambled form. Never write the real one here.
+const FIRST_LOGIN = {
+  user: 'admin', v: 0,
+  salt: 'c8cce05eed46502169c69aa06e1b15e9',
+  hash: '61d6a0097fd5fa0dbd816227e5b9f8bd99150cce69f03204e735682df9450302'
+};
+const MAIN_TRIES = 8;
+// the page scrambles the password before it's sent (see main-admin/main.js), so this is all that arrives
+const passIs = async (login, key) => /^[0-9a-f]{64}$/.test(String(key || '')) && same(login.hash, await digest(login.salt, key));
+const aboutMain = login => ({ user: login.user, first: login.hash === FIRST_LOGIN.hash });
+const mainCookie = async (req, db, auth, login) => cookie(req, db, 'main', await makeToken({ secret: auth.secret, mv: login.v }, 'main'));
+
+async function mainAdmin(req, db, kv, m, b, c, d) {
+  if (b === 'login' && m === 'POST') return mainLogin(req, db);
+  if (b === 'logout' && m === 'POST') return json({ ok: true }, 200, [cookie(req, db, 'main', '', 0)]);
+  const me = await mainSession(req, db);
+  if (b === 'me' && m === 'GET') return json({ ok: true, main: !!me, ...(me ? aboutMain(me.login) : {}) });
+  if (!me) return locked();
+  if (b === 'accounts') return accounts(req, kv, m, c, d);
+  if (b === 'change' && m === 'POST') return changeMain(req, db, me.auth);
+  return notFound();
+}
+
+async function mainLogin(req, db) {
+  const ip = (req.headers.get('CF-Connecting-IP') || 'here') + '/main';
+  if (tooMany(ip, MAIN_TRIES)) return json({ ok: false, error: 'slow' }, 429);
+  const { user, key } = await readJson(req);
+  const [auth, login] = await Promise.all([getAuth(db, true), getMain(db, true)]);
+  if (!auth) return json({ ok: false, error: 'setup' }, 409);          // (your own website comes first)
+  const right = await passIs(login, key);
+  if (!right || oneLine(user, 40).toLowerCase() !== login.user.toLowerCase()) {
+    missed(ip);
+    await new Promise(r => setTimeout(r, 600));
+    return json({ ok: false, error: 'wrong' }, 401);
+  }
+  tries.delete(ip);
+  return json({ ok: true, ...aboutMain(login) }, 200, [await mainCookie(req, db, auth, login)]);
+}
+
+// your own username and password, instead of the first ones
+async function changeMain(req, db, auth) {
+  const { key, user, next } = await readJson(req);
+  const login = await getMain(db, true);
+  if (!(await passIs(login, key))) return json({ ok: false, error: 'wrong' }, 401);
+  const name = oneLine(user, 40);
+  if (!/^\S{3,40}$/.test(name) || (next && !/^[0-9a-f]{64}$/.test(String(next)))) return json({ ok: false, error: 'format' }, 400);
+  if (next && (next === key || await passIs(FIRST_LOGIN, next))) return json({ ok: false, error: 'same' }, 400);
+  const salt = next ? hex(randomBytes(16)) : login.salt;
+  const now = { user: name, v: (login.v || 0) + 1, salt, hash: next ? await digest(salt, next) : login.hash, at: Date.now() };
+  await db.put('main', JSON.stringify(now));
+  mainNow = { login: now, at: Date.now() };
+  return json({ ok: true, ...aboutMain(now) }, 200, [await mainCookie(req, db, auth, now)]);
+}
+
+let mainNow = null;                  // { login, at }
+async function getMain(db, fresh) {
+  if (!fresh && mainNow && Date.now() - mainNow.at < 30e3) return mainNow.login;
+  mainNow = { login: (await db.get('main')) || FIRST_LOGIN, at: Date.now() };
+  return mainNow.login;
+}
+async function mainSession(req, db) {
+  const token = cookies(req)[cookieName(db, 'main')];
+  if (!token) return null;
+  for (const fresh of [false, true]) {
+    const [auth, login] = await Promise.all([getAuth(db, fresh), getMain(db, fresh)]);
+    const ok = !!auth && await tokenOk({ secret: auth.secret, mv: login.v }, 'main', token);
+    if (ok === true) return { auth, login };
+    if (ok !== 'stale') return null;                // (stale: the login just changed somewhere else, so look again)
+  }
+  return null;
+}
+
+/* ---------- the accounts: each one is a link you send, and it makes one website ---------- */
 const KEY_RE = /^[a-z0-9]{10,40}$/;
 // words that can't be the name of a website: they are (or may become) addresses of the site itself
-const KEPT = new Set(('admin api css js new photos songs sounds functions worker index home assets static public img images ' +
+const KEPT = new Set(('admin main main-admin mainadmin api css js new photos songs sounds functions worker index home assets static public img images ' +
   'image media font fonts file files login logout setup start make help about site sites website websites www mail test').split(' '));
 export const goodName = n => typeof n === 'string' && n.length >= 3 && n.length <= 30 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) && !KEPT.has(n);
 export const siteIsThere = async (env, site) => !!env.LOVE && !!(await getAuth(drawer(env.LOVE, site)));
@@ -315,8 +392,8 @@ export const siteIsThere = async (env, site) => !!env.LOVE && !!(await getAuth(d
 const saveLink = (kv, key, link) => kv.put('i:' + key, JSON.stringify(link), { metadata: link });
 const oneLine = (v, most) => Array.from(String(v == null ? '' : v).replace(/\s+/g, ' ').trim()).slice(0, most).join('');
 
-// your side: the links and the websites made from them (only names and sizes, nothing that is inside)
-async function sites(req, kv, m, key, name) {
+// the main admin's side: only names, links and sizes, nothing that is inside a website
+async function accounts(req, kv, m, key, name) {
   if (!key && m === 'GET') {
     let own = 0, all = 0;
     const per = {}, links = [];
@@ -418,16 +495,18 @@ async function session(req, db, only) {
   return null;
 }
 
+// (it goes up with every change, so everyone logs in again)
+const version = (auth, role) => ({ client: auth.cv, admin: auth.av, main: auth.mv })[role];
 async function makeToken(auth, role) {
   const exp = Math.floor(Date.now() / 1000) + WEEK;
-  const ver = role === 'admin' ? auth.av : auth.cv;
+  const ver = version(auth, role);
   return `${exp}.${ver}.${await sign(auth.secret, `${role}.${exp}.${ver}`)}`;
 }
 
 async function tokenOk(auth, role, tok) {
   const [exp, ver, sig] = String(tok || '').split('.');
   if (!sig || !(+exp > Date.now() / 1000)) return false;
-  const want = role === 'admin' ? auth.av : auth.cv;
+  const want = version(auth, role);
   if (+ver !== want) return +ver > want ? 'stale' : false;
   return same(sig, await sign(auth.secret, `${role}.${exp}.${ver}`));
 }
@@ -482,7 +561,8 @@ function cookies(req) {
 const cookieName = (db, role) => COOKIE[role] + (db.site ? '_' + db.site : '');
 function cookie(req, db, role, value, maxAge = WEEK) {
   const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
-  return `${cookieName(db, role)}=${value}; Path=${db.home}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
+  const path = role === 'main' ? '/api/main' : db.home;
+  return `${cookieName(db, role)}=${value}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
 }
 
 async function readJson(req) {

@@ -373,8 +373,7 @@
   });
   $$('[data-copy]').forEach(b => b.addEventListener('click', () => copy($('#' + b.dataset.copy).href)));
   $('#copyLink').addEventListener('click', () => { toggleMenu(false); copy(location.origin + HOME); });
-  $('#moreSites').hidden = !!SITE;
-  $('#moreSites').addEventListener('click', () => { toggleMenu(false); openPart('sites'); });
+  $('#mainLink').hidden = $('#mainHelp').hidden = !!SITE;       // (the way to the main admin: only from the first website)
   $('#againBtn').addEventListener('click', () => location.reload());
   $('#logoutBtn').addEventListener('click', async () => {
     if (dirty && !confirm("You have changes that aren't saved. Log out anyway?")) return;
@@ -559,10 +558,6 @@
           ...Object.keys(SOUND_LABELS).map(n => ({ type: 'sound', path: 'sounds.' + n, label: SOUND_LABELS[n] }))
         ] },
       { id: 'codes', icon: '🔑', title: 'Codes', tell: () => 'change your two codes', fields: [{ type: 'codes' }] }
-    ] },
-    { head: 'More websites', mine: true, parts: [
-      { id: 'sites', icon: '🎁', title: 'Make another website', short: 'Another website',
-        tell: () => 'for a friend, or one more for you', onOpen: () => showSites(), fields: [{ type: 'sites' }] }
     ] }
   ];
 
@@ -575,7 +570,7 @@
     chips.innerHTML = '';
     tells.length = 0;
     let n = 0;
-    PARTS.filter(g => !g.mine || !SITE).forEach(g => {          // (only the first website makes more of them)
+    PARTS.forEach(g => {
       const box = el('section', 'group' + (g.steps ? ' is-steps' : ''), `<h2 class="group-head">${esc(g.head)}</h2>`);
       g.parts.forEach(s => {
         const num = g.steps ? ++n : 0;
@@ -605,11 +600,7 @@
     if (s.hint) body.appendChild(el('p', 'sec-hint', esc(s.hint)));
     s.fields.forEach(f => body.appendChild(field(f, data)));
     d.appendChild(body);
-    d.addEventListener('toggle', () => {
-      if (!d.open) return;
-      $$('textarea', d).forEach(autosize);
-      if (s.onOpen) s.onOpen();
-    });
+    d.addEventListener('toggle', () => { if (d.open) $$('textarea', d).forEach(autosize); });
     return d;
   }
 
@@ -634,7 +625,6 @@
       case 'audio': return audioField(def, root);
       case 'sound': return soundField(def, root);
       case 'codes': return codesField();
-      case 'sites': return sitesField();
       case 'heading': return el('h3', 'f-heading', esc(def.label));
       default: return el('div');
     }
@@ -1392,126 +1382,6 @@
           : r.status === 401 ? 'Please log in again.' : 'Something went wrong. Please try again.';
     });
     return f;
-  }
-
-  /* ---------- more websites, each one made from a link ---------- */
-  let showSites = () => {};
-  const mb = n => (n >= 1e6 ? Math.round(n / MB) + ' MB' : n ? 'under 1 MB' : 'empty');
-
-  function sitesField() {
-    const wrap = el('div', 'sites', `
-      <p class="sec-hint">Your own website stays exactly as it is. The new one is separate: it has its own link, its own codes, and its own photos, songs and words.</p>
-      <ol class="steps">
-        <li>Write who it is for, and make a link.</li>
-        <li>Send them the link. When they open it, they choose the name of their website and their codes.</li>
-        <li>Then they get a page like this one, where they add their own photos, songs and words.</li>
-      </ol>
-      <form class="site-form" autocomplete="off">
-        <label class="field"><span class="f-label">Who is it for?</span><span class="f-help">They see this name when they open the link.</span><input class="f-input" maxlength="40" placeholder="for example Juan"></label>
-        <button class="btn btn-primary" type="submit">Make a link</button>
-      </form>
-      <div class="site-list"></div>
-      <p class="f-help site-space"></p>`);
-    const list = $('.site-list', wrap), name = $('input', wrap), make = $('button', wrap);
-    const gone = new Set();               // (the list can be a minute behind)
-    let links = null, busy = false;
-
-    async function ask(path, method, body) {
-      const r = await call('admin/sites' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-      if (r.ok) return r.j;
-      if (r.status === 401) { relogin(); toast('Enter your admin code again.'); } else {
-        toast(r.status === 0 ? 'No internet connection. Please try again.' : r.j.error === 'day' ? whyFailed('day') : 'Something went wrong. Please try again.', 'err');
-      }
-      return null;
-    }
-    showSites = async () => {
-      if (busy) return;
-      busy = true;
-      if (!links) list.innerHTML = '<p class="muted">Looking for your links…</p>';
-      const j = await ask('', 'GET');
-      busy = false;
-      if (!j) { if (!links) list.innerHTML = ''; return; }
-      // (a link you made a moment ago may not be in the list yet)
-      const now = (j.links || []).filter(l => !gone.has(l.key)), late = (links || []).filter(l => Date.now() - l.at < 9e4 && !now.some(x => x.key === l.key));
-      links = late.concat(now);
-      draw();
-      $('.site-space', wrap).textContent = `All websites share your free storage: ${mb(j.all)} of 1 GB is used, ${mb(j.own)} of it by your own website. A website made from a link can use ${Math.round(j.each / MB)} MB.`;
-    };
-
-    function draw() {
-      list.innerHTML = '';
-      links.forEach(l => list.appendChild(card(l)));
-    }
-
-    function card(l) {
-      const who = l.label || 'Someone', start = `${location.origin}/new/${l.key}`, home = `${location.origin}/${l.site}/`;
-      const link = l.site && !l.again ? home : start;
-      const state = !l.site ? 'waiting for them' : l.again ? 'waiting for new codes' : `✓ made · ${mb(l.bytes)}`;
-      const c = el('div', 'obj-card site-card', `
-        <div class="site-top"><b>${esc(who)}</b><span class="site-state${l.site && !l.again ? ' is-ok' : ''}">${esc(state)}</span></div>
-        <p class="f-help">${!l.site ? 'Send this link:' : l.again ? `Send this link again. The photos, songs and words of ${esc(nice(home))} stay.` : 'Their website:'}</p>
-        <code class="site-url">${esc(nice(link))}</code>`);
-      const row = el('div', 'row');
-      row.appendChild(btn('Copy link', 'btn btn-primary btn-sm', () => copy(link)));
-      if (navigator.share) {
-        row.appendChild(btn('Share…', 'btn btn-soft btn-sm', () => {
-          navigator.share(l.site && !l.again ? { url: link } : { text: 'Make your own website here ♡', url: link }).catch(() => { /* changed your mind */ });
-        }));
-      }
-      const rare = el('div', 'row site-rare');
-      if (!l.site) rare.appendChild(btn('Cancel this link', 'btn-text', () => remove(l, who)));
-      else {
-        if (!l.again) rare.appendChild(btn('They forgot their code', 'btn-text', () => again(l, who)));
-        rare.appendChild(btn('Delete website', 'btn-text', () => remove(l, who)));
-      }
-      c.append(row, rare);
-      return c;
-    }
-
-    async function again(l, who) {
-      if (!confirm(`Let ${who} make new codes? Then send them the link you will see here. Their photos, songs and words stay.`)) return;
-      const j = await ask('/' + l.key, 'POST', { again: true });
-      if (!j) return;
-      l.again = true;
-      draw();
-      toast(`Now send ${who} the link again ♡`, 'ok');
-    }
-
-    async function remove(l, who) {
-      if (!l.site) {
-        if (!confirm(`Cancel the link for ${who}? It will stop working.`)) return;
-      } else {
-        const typed = prompt(`This deletes the website of ${who} with all its photos, songs and words. It can't be undone.\n\nTo delete it, type its name: ${l.site}`);
-        if (typed == null) return;
-        if (typed.trim().toLowerCase() !== l.site) { toast('Nothing was deleted: the name is different.'); return; }
-      }
-      const r = await call('admin/sites/' + l.key + (l.site ? '/' + l.site : ''), { method: 'DELETE' });
-      if (r.ok || r.status === 404) {
-        gone.add(l.key);
-        links = links.filter(x => x !== l);
-        draw();
-        toast(l.site ? 'The website is deleted.' : 'The link is cancelled.', 'ok');
-      } else if (r.j.error === 'name') {          // they made it just now
-        l.site = r.j.site;
-        draw();
-        toast(`${who} made the website just now, so the link wasn't cancelled.`);
-      } else if (r.status === 401) { relogin(); toast('Enter your admin code again.'); } else toast(r.j.error === 'day' ? whyFailed('day') : 'Something went wrong. Please try again.', 'err');
-    }
-
-    $('form', wrap).addEventListener('submit', async e => {
-      e.preventDefault();
-      const label = name.value.trim();
-      if (!label) { toast('Write who it is for first ♡'); name.focus(); return; }
-      make.disabled = true;
-      const j = await ask('', 'POST', { label });
-      make.disabled = false;
-      if (!j) return;
-      name.value = '';
-      links = [j.link].concat(links || []);
-      draw();
-      toast(`The link for ${label} is ready. Copy it and send it ♡`, 'ok');
-    });
-    return wrap;
   }
 
   boot();

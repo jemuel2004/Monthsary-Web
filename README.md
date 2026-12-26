@@ -26,7 +26,6 @@ The parts are in the same order as on the website, so you can go from top to bot
 | 11 | Make a wish | the cake |
 | 12 | The ending | the photos of the big heart, and the last words |
 | | Sound effects, Codes | for the whole website |
-| | Make another website | the links for your friends |
 
 The small line under each title says what is inside, and what is still missing. A few things to know:
 
@@ -45,24 +44,43 @@ You choose both codes the first time you open `/admin`. Each code is 4 to 8 digi
 
 **Forgot a code?** In Cloudflare, open **Storage & databases → Workers KV**, then the storage your Worker uses: it's the one listed next to `LOVE` under **monthsary-web → Bindings**. Find the entry named exactly `auth` (without a friend's website name in front of it) and delete it. The next time you open `/admin`, it asks you to make new codes. Her photos, songs and words stay.
 
+## The main admin
+
+The main admin page is at your link followed by `/main-admin`. You log in there with a **username and a password**, not with a code. It's only for the accounts of the other admins, the friends who have a website of their own. Photos, songs and words are not there: each website has its own admin page for those.
+
+| Page | Who opens it | With | What for |
+|---|---|---|---|
+| `your-link/` | the one you love | your website code | your website |
+| `your-link/admin` | you | your admin code | your photos, songs and words |
+| `your-link/main-admin` | you | username and password | the accounts, and the link of every website |
+| `your-link/juan-and-maria/` | the one your friend loves | their website code | their website |
+| `your-link/juan-and-maria/admin` | your friend | their admin code | their photos, songs and words |
+
+What you can do on it:
+
+- **Create an account** for someone who wants a website too. You get a link to send them.
+- **See the links** of every website and of its admin page, yours too, and copy them.
+- **They forgot their code**: let them make new ones. Send them the same link once more. Their photos, songs and words stay.
+- **Delete an account**, together with the website and everything in it. This can't be undone, so it asks you for the name of the website first. Your own website can't be deleted there.
+
+**Change the first password.** The page works right away with a first username and password. That password isn't written here, because everyone can read this file. It's easy to guess, so choose a new one under **Your login** the first time you log in: whoever knows it can delete the websites of your friends. The page scrambles your password before it's sent, and only a scrambled form is saved on Cloudflare. After 8 wrong tries, that device has to wait 10 minutes.
+
+**Forgot your username or password?** In the same Cloudflare storage as above, find the entry named exactly `main` and delete it. A minute later, the first username and password work again. All websites and accounts stay.
+
 ## Making another website
 
 For a friend, or one more for yourself. Yours isn't touched: every website has its own link, its own codes, and its own photos, songs and words.
 
-1. On your admin page, open the **⋯** menu and choose **Make another website**. Write who it's for, press **Make a link**, and send them that link.
+1. On the main admin page, write who it's for, press **Create account**, and send them the link you get.
 2. They open it and choose a name for their website, an admin code and a website code. The name becomes the link: "Juan & Maria" gets `your-link/juan-and-maria/`.
 3. They get an admin page like yours (`your-link/juan-and-maria/admin`), with words in every part already. They add their photos and songs, change the words they like, and press **Save**.
 
-One link makes one website, so make a new link for each friend. On your admin page, each one has a card where you can:
-
-- **copy** the link again,
-- let them make new codes when **they forgot their code**: send them the same link once more. Their photos, songs and words stay,
-- **cancel** a link nobody used yet, or **delete** a website with everything in it.
+One account makes one website, so create a new one for each friend.
 
 Good to know before you send a link:
 
-- Their photos, songs and words are kept in your Cloudflare storage. Your admin page only shows you the name and the size of their website, but the storage is yours, so tell your friend.
-- All websites share the free storage: 1 GB in total, and about 1,000 changes a day (a photo counts as 2, a song as 1, and a Save as 2). A website made from a link can hold up to 150 MB. The admin page says so when something is full.
+- Their photos, songs and words are kept in your Cloudflare storage. The main admin page only shows you the name, the size and the links of their website, but the storage is yours, so tell your friend.
+- All websites share the free storage: 1 GB in total, and about 1,000 changes a day (a photo counts as 2, a song as 1, and a Save as 2). The website of an account can hold up to 150 MB. The admin page says so when something is full.
 
 ## Putting it online (Cloudflare, free)
 
@@ -77,7 +95,8 @@ To set it up again from the start (for example on a new Cloudflare account):
 3. Keep the name `monthsary-web` (it has to match the name in `wrangler.jsonc`) and the deploy command `npx wrangler deploy`. Click **Deploy**.
 4. When it's done, open the link Cloudflare shows. It looks like `monthsary-web.your-name.workers.dev`.
 5. Open `your-link/admin` right away, make the two codes, add your photos and songs, and press **Save**. Whoever opens `/admin` first gets to make the codes.
-6. Open the link on your own phone first and try her code, to check that the photos and songs load.
+6. Open `your-link/main-admin`, log in, and choose a new password there, too.
+7. Open the link on your own phone first and try her code, to check that the photos and songs load.
 
 ## Trying it on your computer
 

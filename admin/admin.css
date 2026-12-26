@@ -428,9 +428,21 @@ select.f-input { padding-right: 30px; }
 .seg-btn.is-on { background: #fff; color: var(--accent-2); box-shadow: 0 1px 4px rgba(190, 60, 110, .2); }
 .snd .progress { grid-column: 1 / -1; }
 
-/* ---------- more websites ---------- */
-.site-form { margin: 16px 0; padding: 14px; border: 1px solid #f7cbd9; border-radius: 14px; background: linear-gradient(135deg, #fff0f5, #fff7f0); }
-.site-form .field { margin-bottom: 12px; }
+/* ---------- the main admin's page ---------- */
+.note, .site-form { border-color: #f7cbd9; background: linear-gradient(135deg, #fff0f5, #fff7f0); }
+.note { padding-bottom: 16px; margin-bottom: 26px; }
+.note p + p { margin: 12px 0 0; }
+.pass { position: relative; display: block; }
+.pass .f-input { padding-right: 72px; }
+.pass .btn-text { position: absolute; top: 0; right: 14px; bottom: 0; }
+.site-form { padding: 16px 18px; }
+.site-form .field { margin-bottom: 0; }
+.site-new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.site-how { margin: 12px 0 0; }
+.site-card { padding: 16px 18px; }
+.site-card .f-help { margin: 0 0 6px; }
+.site-card .links { margin-top: 10px; }
+.site-card .site-note { margin: 10px 0 0; }
 .site-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .site-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
 .site-top b { font-size: 1.05rem; overflow-wrap: anywhere; }
@@ -450,6 +462,7 @@ select.f-input { padding-right: 30px; }
 .new-free.is-no { color: var(--err); font-weight: 600; }
 .screen .btn-wide + .btn-wide { margin-top: 10px; }
 a.btn { text-decoration: none; }
+.small a { color: var(--accent-2); }
 
 /* ---------- progress, toast ---------- */
 .progress { position: relative; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px #f2c6d4; overflow: hidden; }
@@ -502,6 +515,7 @@ a.btn { text-decoration: none; }
   .snd-play { grid-row: 1; grid-column: 2; }
   .sec-body { padding: 0 14px 18px; }
   .sec > summary { padding: 14px; }
+  .site-new { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

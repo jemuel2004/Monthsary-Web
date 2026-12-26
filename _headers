@@ -10,5 +10,8 @@
 /admin/*
   Cache-Control: no-store
 
+/main-admin/*
+  Cache-Control: no-store
+
 /new/*
   Cache-Control: no-store

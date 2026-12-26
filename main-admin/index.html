@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#fff4f6">
+  <title>Main admin ♡</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23e0577f' d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Great+Vibes&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="brand-script">Main admin</span> <span class="brand-heart">♡</span></div>
+  <div class="top-actions"><button class="btn btn-soft btn-sm" id="logoutBtn" type="button" hidden>Log out</button></div>
+</header>
+
+<main class="wrap">
+
+  <section class="screen" id="screenLoading">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="muted">Opening the main admin page…</p>
+  </section>
+
+  <section class="screen card" id="screenLogin" hidden>
+    <h1 class="h-script">Main admin</h1>
+    <p class="lead">Create and delete the accounts of the other admins, and see the link of every website.</p>
+    <form id="loginForm" class="form">
+      <label class="field"><span class="f-label">Username</span>
+        <input class="f-input" id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"></label>
+      <div class="field"><label class="f-label" for="pass">Password</label>
+        <span class="pass"><input class="f-input" id="pass" name="password" type="password" autocomplete="current-password" maxlength="200"><button class="btn-text" type="button" data-show="pass">Show</button></span></div>
+      <p class="form-msg" id="loginMsg" role="alert"></p>
+      <button class="btn btn-primary btn-wide" id="loginGo" type="submit">Log in</button>
+      <p class="muted small">Do you want to change the photos, songs or words of a website? Each website has its own admin page for that: open its link, with /admin at the end.</p>
+    </form>
+  </section>
+
+  <section class="screen card" id="screenFirst" hidden>
+    <h1 class="h-script">Your website comes first</h1>
+    <p>Make the codes of your own website on its admin page. After that, you can log in here.</p>
+    <p><a class="btn btn-primary btn-wide" href="/admin/">Open my admin page</a></p>
+  </section>
+
+  <section class="screen card" id="screenError" hidden>
+    <h1 class="h-script">Hmm…</h1>
+    <p id="errorText">Something went wrong. Please try again in a moment.</p>
+    <button class="btn btn-primary" type="button" id="againBtn">Try again</button>
+  </section>
+
+  <div id="home" hidden>
+    <div class="intro card note" id="firstPass" hidden>
+      <p><b>This is still the first password, and it's easy to guess.</b> Choose a new one: whoever knows it can delete the websites here.</p>
+      <p><button class="btn btn-primary btn-sm" type="button" id="toChange">Choose a new password</button></p>
+    </div>
+
+    <section class="group">
+      <h2 class="group-head">Create an account</h2>
+      <form class="card site-form" id="newForm" autocomplete="off">
+        <label class="field" for="newName"><span class="f-label">Who is it for?</span><span class="f-help">They see this name when they open their link.</span></label>
+        <div class="site-new"><input class="f-input" id="newName" maxlength="40" autocomplete="off" placeholder="for example Juan"><button class="btn btn-primary" id="newGo" type="submit">Create account</button></div>
+        <p class="f-help site-how">You get a link to send them. They open it, choose the name of their website and their own codes, and then add their own photos, songs and words.</p>
+      </form>
+    </section>
+
+    <section class="group">
+      <h2 class="group-head">Accounts <span id="count"></span></h2>
+      <div class="site-list" id="list"></div>
+    </section>
+
+    <section class="group">
+      <h2 class="group-head">Your own website</h2>
+      <div class="site-list" id="own"></div>
+      <p class="f-help site-space" id="space"></p>
+    </section>
+
+    <section class="group">
+      <h2 class="group-head">Your login</h2>
+      <details class="sec card" id="change">
+        <summary><span class="sec-icon" aria-hidden="true">🔑</span><span class="sec-name"><span class="sec-title">Username and password</span><small class="sec-tell" id="who"></small></span><span class="sec-arrow" aria-hidden="true"></span></summary>
+        <div class="sec-body">
+          <form class="form" id="changeForm">
+            <label class="field"><span class="f-label">Username</span>
+              <input class="f-input" id="newUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"></label>
+            <div class="field"><label class="f-label" for="newPass">New password</label><span class="f-help">At least 8 letters, numbers or signs. Leave it empty to keep the one you have.</span>
+              <span class="pass"><input class="f-input" id="newPass" type="password" autocomplete="new-password" maxlength="200"><button class="btn-text" type="button" data-show="newPass">Show</button></span></div>
+            <div class="field"><label class="f-label" for="oldPass">The password you have now</label><span class="f-help">To make sure it's really you.</span>
+              <span class="pass"><input class="f-input" id="oldPass" type="password" autocomplete="current-password" maxlength="200"><button class="btn-text" type="button" data-show="oldPass">Show</button></span></div>
+            <p class="form-msg" id="changeMsg" role="alert"></p>
+            <button class="btn btn-primary" id="changeGo" type="submit">Save my login</button>
+          </form>
+        </div>
+      </details>
+    </section>
+  </div>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/main-admin/main.js"></script>
+</body>
+</html>

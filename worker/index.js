@@ -3,9 +3,9 @@
    Every page, picture and script is served straight from the files in this
    folder. Only the other addresses come here:
 
-     /api/…             the little server behind your admin page
+     /api/…             the little server behind the admin pages
                         (functions/api/[[path]].js)
-     /new/<key>         the link you send to a friend, to make a website
+     /new/<key>         the link of an account, to make a website
      /<name>/…          a website made from such a link: the same pages as
                         yours, with its own photos, songs, words and codes
 
@@ -28,6 +28,9 @@ export default {
     const go = path => new Response(null, { status: 302, headers: { Location: path + url.search, 'Cache-Control': 'no-store' } });
 
     if (first === 'api') return server('', rest);
+    // your two admin pages, also when typed as "Admin" or "main"
+    const own = rest.join('') ? '' : /^admin$/i.test(first) ? '/admin/' : /^main(-?admin)?$/i.test(first) ? '/main-admin/' : '';
+    if (own && url.pathname !== own) return go(own);
     // every link opens the same page: it reads its key from the address
     if (first === 'new' && rest[0]) return rest.length > 1 ? go('/new/' + rest[0]) : safe(await file('/new/'), true);
 
